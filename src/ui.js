@@ -56,7 +56,7 @@ class Hud {
     $('popups').innerHTML = ''
     $('tut').classList.remove('on')
     const kb = (id, t) => `<span><kbd>${esc(keyFor(id))}</kbd> ${t}</span>`
-    $('keys').innerHTML = kb('slow', 'bullet time') + kb('stop', 'stop time') + kb('reload', 'reload') + kb('jump', 'jump') + kb('crouch', 'slide') + kb('kick', 'kick')
+    $('keys').innerHTML = kb('aim', 'aim · bullet time') + kb('stop', 'stop time') + kb('reload', 'reload') + kb('jump', 'jump') + kb('crouch', 'slide') + kb('kick', 'kick')
     this.banner(null)
     this.toast(null)
   }
@@ -75,12 +75,6 @@ class Hud {
     const t = $('toast')
     if (text) t.textContent = text
     t.classList.toggle('on', !!text)
-  }
-  flashCharges() {
-    const c = $('charges')
-    c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash')
-    this.toast('NO CHARGES LEFT')
-    clearTimeout(this.tt); this.tt = setTimeout(() => this.toast(null), 1200)
   }
   popup(ev, renderer) {
     const p = renderer.project(ev.x, ev.y, ev.z)
@@ -116,7 +110,10 @@ class Hud {
     const sess = play.session
     this.set('levelName', esc(lv.name))
     let ch = ''
+    // the pips are the rewind bonus; rewinds past them are free to take, they just cost the bonus
     for (let i = 0; i < lv.charges; i++) ch += `<i class="${i < sess.charges ? '' : 'used'}"></i>`
+    const over = sess.chargesUsed - lv.charges
+    if (over > 0) ch += `<b>+${over}</b>`
     this.set('charges', ch)
     let ts = '', cls = 'tstate'
     if (play.mode === 'frozen') {
@@ -125,8 +122,8 @@ class Hud {
       else { ts = play.dir.dead ? '✕  DEAD' : '❚❚  STOPPED'; cls += ' frozen' }
     }
     else if (play.mode === 'cleared') ts = 'CLEARED'
-    else if (play.slow) { ts = `◔  BULLET TIME ${play.ts.toFixed(2)}×`; cls += ' slow' }
-    else ts = `▶  ${play.ts.toFixed(2)}×`
+    else if (play.slow || play.ts < 0.6) { ts = `◔  ${play.slow ? 'BULLET TIME ' : ''}${Math.min(1, play.ts).toFixed(2)}×`; cls += ' slow' }
+    else ts = `▶  ${Math.min(1, play.ts).toFixed(2)}×`
     const t = $('timeState')
     if (t.className !== cls) t.className = cls
     this.set('timeState', ts)
@@ -136,7 +133,7 @@ class Hud {
     const btEl = $('bt')
     const bcls = 'bt' + (play.slow ? ' on' : s.bt >= 120 ? ' ready' : ' low')
     if (btEl.className !== bcls) btEl.className = bcls
-    this.set('btKey', `<kbd>${esc(keyFor('slow'))}</kbd> BULLET TIME`)
+    this.set('btKey', `<kbd>${esc(keyFor('aim'))}</kbd> BULLET TIME`)
     btEl.querySelector('i').style.transform = `scaleX(${btf.toFixed(3)})`
     const target = s.score.total
     this.shownScore += (target - this.shownScore) * 0.25
@@ -236,29 +233,26 @@ class Director {
       this.key = key
       let m = ''
       for (const g of play.ghosts) if (g.tick <= d.stopTick) m += `<i class="${g.tick === d.stopTick && !d.dead ? 'stop' : ''}" data-tick="${g.tick}" style="left:${pct(g.tick)}" title="Ghost at ${(g.tick / TPS).toFixed(2)}s"></i>`
-      if (d.dead) m += `<i class="death" data-tick="${d.stopTick}" style="left:100%" title="Death"></i>`
+      if (d.dead) m += `<i class="death" data-tick="${play.state.deathTick}" style="left:${pct(play.state.deathTick)}" title="Death"></i>`
       q.querySelector('.dir-marks').innerHTML = m
     }
     const back = d.stopTick - d.cursor
     $('dirTime').textContent = `${(d.cursor / TPS).toFixed(2)}s / ${(d.stopTick / TPS).toFixed(2)}s`
     const plan = play.resumePlan()
     const ch = play.session.charges
+    const bonus = ch > 0 ? ` · ${ch} before the rewind bonus is gone` : ''
     let st = '', cls = 'dir-status'
     if (performance.now() < this.flashT) { st = this.flashMsg; cls += ' warn' }
     else if (!plan.ok) { st = plan.why; cls += ' warn' }
-    else if (plan.snap) { st = `No rewinds left: resuming returns to ${(d.stopTick / TPS).toFixed(2)}s`; cls += ' warn' }
-    else if (plan.rewind) { st = `Resuming here rewinds ${(back / TPS).toFixed(2)}s · uses 1 of ${ch} rewind${ch === 1 ? '' : 's'}`; cls += ' rewind' }
-    else st = `Resume is free here · ${ch} rewind${ch === 1 ? '' : 's'} left`
+    else if (plan.rewind) { st = `Resuming here rewinds ${(back / TPS).toFixed(2)}s${bonus}`; cls += ' rewind' }
+    else st = 'Resume carries on from here'
     const sEl = $('dirStatus')
     if (sEl.className !== cls) sEl.className = cls
     if (sEl.textContent !== st) sEl.textContent = st
     const btn = $('dirPlay')
-    const outOfTime = d.dead && ch <= 0
-    const label = outOfTime ? '↻ Retry' : plan.rewind ? '◀ Rewind here' : '▶ Resume'
+    const label = plan.rewind ? '◀ Rewind here' : '▶ Resume'
     if (btn.textContent !== label) btn.textContent = label
-    btn.disabled = !plan.ok && !outOfTime
-    btn.dataset.retry = outOfTime ? '1' : ''
-    btn.onclick = outOfTime ? () => this.app.startLevel(play.level) : null
+    btn.disabled = !plan.ok
   }
 }
 
@@ -331,7 +325,7 @@ export class UI {
         <div class="panel"><h3>Scoring</h3><div class="muted">
           Kills chain into a combo up to <b>x5</b>. Three different kill types in a row score <b>STYLE x1.5</b>. The first of each kind scores <b>+250</b>.
           Headshots, punches, thrown guns, crossfire, wall slams, airshots and juggles all count as different kinds, and so do kills while sliding, in midair or on a rail. Stunts (launch, tackle, disarm, parry) score without killing and keep a combo alive.
-          At the end: <b>time bonus</b> under par, <b>+400</b> per unused charge, <b>+1000</b> for no rewinds at all.</div></div>
+          At the end: <b>time bonus</b> under par, <b>+400</b> for each rewind you did not need of the level's allowance, <b>+1000</b> for no rewinds at all. Rewinds themselves are unlimited.</div></div>
       </div>`
     show('menu')
     el.querySelectorAll('.lv').forEach((b) => b.addEventListener('click', () => {
@@ -371,7 +365,7 @@ export class UI {
   pause(play) {
     const el = $('pause')
     const s = play.state
-    el.innerHTML = `<div class="card pause-card"><h2>Paused</h2><div class="sub">${esc(play.level.name)} · ${(s.tick / TPS).toFixed(2)}s · ${fmt(s.score.total)} pts · ${play.session.charges} rewind${play.session.charges === 1 ? '' : 's'} left</div>
+    el.innerHTML = `<div class="card pause-card"><h2>Paused</h2><div class="sub">${esc(play.level.name)} · ${(s.tick / TPS).toFixed(2)}s · ${fmt(s.score.total)} pts · ${play.session.chargesUsed} rewind${play.session.chargesUsed === 1 ? '' : 's'}</div>
       <nav class="menu-list">
         <button class="mbtn primary" data-a="resume">Resume</button>
         <button class="mbtn" data-a="restart" data-confirm="Press again to restart">Restart level</button>
@@ -424,7 +418,7 @@ export class UI {
       <table class="breakdown">
         <tr><td>Combat</td><td>${fmt(res.combat)}</td></tr>
         <tr><td>Time bonus</td><td>${fmt(res.time)}</td></tr>
-        <tr><td>Unused charges</td><td>${fmt(res.chrono)}</td></tr>
+        <tr><td>Rewind bonus</td><td>${fmt(res.chrono)}</td></tr>
         <tr><td>No rewinds</td><td>${fmt(res.purist)}</td></tr>
         <tr><td>Variety (${res.kinds} kinds)</td><td>${fmt(res.variety)}</td></tr>
         <tr class="total"><td>Total</td><td>${fmt(res.total)}</td></tr>
@@ -457,7 +451,7 @@ export class UI {
   }
   setCode(code) {
     const b = $('codeBox'); if (b) b.value = code
-    const z = $('repSize'); if (z && code && code.startsWith('PX3.')) z.textContent = (code.length / 1024).toFixed(1) + ' KB'
+    const z = $('repSize'); if (z && code && code.startsWith('PX4.')) z.textContent = (code.length / 1024).toFixed(1) + ' KB'
   }
   download(blob, name) {
     const url = URL.createObjectURL(blob)
@@ -489,7 +483,7 @@ export class UI {
     const el = $('modal')
     el.innerHTML = `<div class="card"><h2>Watch a replay</h2><div class="sub">Open a replay file (.pxr) or paste a replay code. The run re-simulates exactly as it was played.</div>
       <div class="row" style="margin-bottom:10px"><label class="btn small" for="watchFile">Open replay file…</label><input id="watchFile" type="file" accept=".pxr,.txt,text/plain" hidden></div>
-      <textarea id="watchBox" placeholder="PX3.…"></textarea><div class="status">${esc(err || '')}</div>
+      <textarea id="watchBox" placeholder="PX4.…"></textarea><div class="status">${esc(err || '')}</div>
       <div class="row" style="margin-top:10px"><button class="btn primary" data-a="go">Watch</button><button class="btn" data-a="close">Close</button></div></div>`
     show('modal')
     el.querySelector('[data-a=go]').onclick = () => this.app.watchCode($('watchBox').value)

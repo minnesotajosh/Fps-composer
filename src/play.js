@@ -1,7 +1,8 @@
-// Live play. The world runs in real time; bullet time slows it while its meter lasts, and the
-// player slows less than the world does. One key stops time and opens the director slider:
-// scrub anywhere from the start of the level up to the moment time stopped, then resume from
-// there. Every stop leaves a ghost.
+// Live play. The world runs in real time; aiming down the sight gives a couple of seconds of
+// bullet time while its meter lasts, and the player slows less than the world does. One key
+// stops time and opens the director slider: scrub anywhere from the start of the level up to
+// the moment time stopped, then resume from there, as often as you like. Every stop leaves a
+// ghost. Time speed moves on a spring, so every change of pace is elastic.
 import { Session } from './sim/session.js'
 import { ACT, DT, TPS, EYE, EYE_LOW, GRAV, WEAPONS, finalScore } from './sim/sim.js'
 import { pushOutAbove, groundAt } from './sim/dmath.js'
@@ -20,6 +21,12 @@ const STEP = 0.35
 const BT_TS = 0.14 // the world's speed in bullet time
 const BT_SELF = 0.45 // the player's own speed in bullet time
 const BT_MIN = 120 // meter needed to switch it on
+const SCOPE_BT = 2 // real seconds of bullet time per press of aim
+const WAKE_BT = 0.45 // real seconds of slow motion after leaving the director
+const DYING = 1.1 // real seconds of slow motion between a fatal hit and the director
+const STOPPING = 0.45 // most real seconds the world takes to wind down before it stops
+const TS_K = 70 // time spring stiffness
+const TS_C = 10 // and damping: a little under critical, so it overshoots and settles
 const MAX_TICKS_PER_FRAME = 6
 const LOOK = 0.0022
 
@@ -43,7 +50,12 @@ export class Play {
     this.tutorial = null
     this.mode = 'play' // play | frozen | cleared
     this.ts = 1
+    this.tsV = 0
     this.slow = false
+    this.scopeT = 0
+    this.wakeT = 0
+    this.stopT = -1 // >= 0 while time winds down to a stop
+    this.dyingT = -1 // >= 0 between a fatal hit and the director
     this.accum = 0
     this.latched = 0
     this.fireWait = 0
@@ -104,10 +116,10 @@ export class Play {
     if (this.tutorial) this.tutorial.update(dt)
     const back = this.dir ? this.dir.stopTick - this.dir.cursor : 0
     const k = 1 - Math.exp(-dt * 10)
-    const slowK = this.mode === 'play' ? (1 - this.ts) / (1 - BT_TS) : 0
+    const slowK = this.mode === 'play' ? Math.max(0, Math.min(1.2, (1 - this.ts) / (1 - BT_TS))) : 0
     this.post.pause += ((this.frozen ? 1 : slowK * 0.4) - this.post.pause) * k
     this.post.rewind += ((this.frozen && back > 0 ? Math.min(0.6, 0.25 + back / 240) : 0) - this.post.rewind) * k
-    this.post.dead += ((this.frozen && this.dir.dead && back < 4 ? 1 : 0) - this.post.dead) * k
+    this.post.dead += (((this.frozen && this.dir.dead && back < 4) || this.dyingT >= 0 ? 1 : 0) - this.post.dead) * (this.dyingT >= 0 ? 1 - Math.exp(-dt * 4) : k)
 
     const worldDt = this.frozen ? 0 : this.mode === 'cleared' ? dt * 0.25 : dt * this.ts
     renderer.updateFx(worldDt, dt)
@@ -142,7 +154,20 @@ export class Play {
     const { input } = this.app
     const c = this.ctrl
 
-    if (input.actHit('stop')) { this.freeze(false); return }
+    // after a fatal hit the world plays on in slow motion for a moment, then the director opens
+    if (this.dyingT >= 0) {
+      this.dyingT -= dt
+      this.springTime(dt, BT_TS * 0.6)
+      if (this.dyingT < 0) { this.freeze(true); return }
+      this.runTicks(dt, true)
+      return
+    }
+    // the stop key winds time down elastically, then stops it
+    if (this.stopT < 0 && input.actHit('stop')) { this.stopT = 0; this.app.audio.freeze(true) }
+    if (this.stopT >= 0) {
+      this.stopT += dt
+      if (this.stopT > STOPPING || (this.stopT > 0.1 && this.ts < 0.03)) { this.stopT = -1; this.freeze(false, true); return }
+    }
 
     if (input.actHit('fire')) { this.latched |= ACT.FIRE; this.app.ui.hud.recoil() }
     if (input.actHit('throw')) this.latched |= ACT.THROW
@@ -150,13 +175,14 @@ export class Play {
     if (input.actHit('kick')) this.latched |= ACT.KICK
     if (input.actHit('reload')) this.latched |= ACT.RELOAD
 
-    // bullet time: a toggle, on while the meter lasts
-    if (input.actHit('slow')) {
-      if (this.slow) this.setSlow(false)
-      else if (this.state.bt >= BT_MIN) this.setSlow(true)
-      else { this.app.audio.dry(); this.app.ui.hud.toast('Bullet time is recharging. Kills fill it faster.') }
+    // bullet time: each press of aim gives a couple of seconds of it, while aim is held and the
+    // meter lasts; aiming with an empty meter just aims
+    if (input.actHit('aim') && !this.slow && this.state.bt >= BT_MIN) { this.setSlow(true); this.scopeT = SCOPE_BT }
+    if (this.slow) {
+      this.scopeT -= dt
+      if (!input.act('aim') || this.scopeT <= 0 || this.state.bt <= 0) this.setSlow(false)
     }
-    if (this.slow && this.state.bt <= 0) this.setSlow(false)
+    if (this.wakeT > 0) this.wakeT -= dt
 
     let fw = 0, st = 0
     if (input.act('forward')) fw += 1
@@ -164,18 +190,36 @@ export class Play {
     if (input.act('right')) st += 1
     if (input.act('left')) st -= 1
     // in bullet time the world slows a lot and you slow a little, so you are fast within it
-    const target = this.slow ? BT_TS : 1
-    this.ts += (target - this.ts) * (1 - Math.exp(-dt * (target > this.ts ? 6 : 10)))
-    const self = 1 - (1 - BT_SELF) * Math.max(0, (1 - this.ts) / (1 - BT_TS))
+    this.springTime(dt, this.stopT >= 0 ? 0 : this.slow || this.wakeT > 0 ? BT_TS : 1)
+    const self = 1 - (1 - BT_SELF) * Math.min(1, Math.max(0, (1 - this.ts) / (1 - BT_TS)))
     this.move(dt * self, fw, st, input.actHit('jump'), input.actHit('crouch'), input.act('crouch'), input.act('sprint'))
+    this.runTicks(dt, false)
+  }
 
+  // Time speed follows its target on a slightly underdamped spring: it overshoots a little
+  // (briefly faster than real time on the way out of bullet time) and settles.
+  springTime(dt, target) {
+    const n = Math.ceil(dt / 0.008)
+    const h = dt / n
+    for (let i = 0; i < n; i++) {
+      this.tsV += (TS_K * (target - this.ts) - TS_C * this.tsV) * h
+      this.ts += this.tsV * h
+    }
+    if (this.ts < 0.012) { this.ts = 0.012; if (this.tsV < 0) this.tsV = 0 }
+    if (this.ts > 1.15) { this.ts = 1.15; if (this.tsV > 0) this.tsV = 0 }
+  }
+
+  // Run the sim ticks this frame's share of world time covers. While dying, the player's
+  // track holds still and does nothing.
+  runTicks(dt, dying) {
+    const c = this.ctrl
     this.accum += dt * this.ts
     // ticks take the path from the last recorded pose to this one
     const ox = this.rec.x, oz = this.rec.z, oy = this.rec.y
     const n = Math.min(MAX_TICKS_PER_FRAME, Math.floor(this.accum / DT))
     for (let i = 1; i <= n; i++) {
       this.accum -= DT
-      let act = this.latched
+      let act = dying ? 0 : this.latched
       let keep = 0
       // a shot waits (briefly) for the weapon to be ready instead of being lost
       const me = this.me
@@ -187,14 +231,16 @@ export class Play {
       } else this.fireWait = 0
       // a kick during its cooldown waits for it too
       if (act & ACT.KICK && me && me.kickCd > 0) { act &= ~ACT.KICK; keep |= ACT.KICK }
-      this.latched = keep
-      if (c.low) act |= ACT.SLIDE
-      if (c.rail) act |= ACT.RAIL
-      if (this.slow) act |= ACT.SLOW
+      if (!dying) {
+        this.latched = keep
+        if (c.low) act |= ACT.SLIDE
+        if (c.rail) act |= ACT.RAIL
+        if (this.slow) act |= ACT.SLOW
+      }
       // spread this frame's motion over its ticks so speed reads the same at any frame rate
       const f = i / n
       this.session.advance(ox + (c.x - ox) * f, oz + (c.z - oz) * f, c.yaw, c.pitch, act, (ev) => this.onEvent(ev), oy + (c.y - oy) * f)
-      if (this.state.playerDead) { this.die(); break }
+      if (this.state.playerDead && this.dyingT < 0) { this.die(); break }
       if (this.state.cleared) { this.clear(); break }
     }
     if (n > 0) this.rec = { x: c.x, z: c.z, y: c.y }
@@ -337,12 +383,13 @@ export class Play {
   setSlow(on) {
     if (this.slow === on) return
     this.slow = on
+    if (!on) this.scopeT = 0
     this.app.audio.bulletTime(on)
     if (on) this.stats.slows = (this.stats.slows || 0) + 1
   }
 
   // ---------------- stopping time ----------------
-  freeze(dead) {
+  freeze(dead, quiet = false) {
     const s = this.state
     const me = this.me
     this.dir = { stopTick: s.tick, cursor: s.tick, view: s, dead, stopX: this.ctrl.x, stopZ: this.ctrl.z, stopY: this.ctrl.y, stopYaw: this.ctrl.yaw, stopPitch: this.ctrl.pitch, stopRail: this.ctrl.rail, stopVel: [this.ctrl.vx, this.ctrl.vy, this.ctrl.vz] }
@@ -351,11 +398,15 @@ export class Play {
       if (this.ghosts.length > 24) this.ghosts.shift()
       this.stats.stops++
       if (this.ghosts.length >= 5) this.app.unlock('ghosts')
-      this.app.audio.freeze(true)
+      if (!quiet) this.app.audio.freeze(true)
     }
     this.mode = 'frozen'
     this.latched = 0
     this.ts = 0
+    this.tsV = 0
+    this.stopT = -1
+    this.dyingT = -1
+    if (this.slow) { this.slow = false; this.scopeT = 0 }
     this.accum = 0
     this.app.ui.hud.toast(null)
     this.app.enterDirector()
@@ -395,14 +446,11 @@ export class Play {
     const d = this.dir
     if (!d) return { ok: false }
     const back = d.stopTick - d.cursor
-    const charges = this.session.charges
     if (d.dead) {
-      if (charges <= 0) return { ok: false, why: 'Out of rewinds. Retry the level.' }
-      if (back < 6) return { ok: false, why: 'Drag the slider back to before you died.' }
+      if (d.cursor > this.state.deathTick - 6) return { ok: false, why: 'Drag the slider back to before you died.' }
       return { ok: true, rewind: true }
     }
     if (back <= 0) return { ok: true, rewind: false }
-    if (charges <= 0) return { ok: true, rewind: false, snap: true }
     return { ok: true, rewind: true }
   }
 
@@ -411,7 +459,6 @@ export class Play {
     const plan = this.resumePlan()
     if (!plan.ok) { this.app.ui.director.flash(plan.why); return false }
     this.app.ui.hud.banner(null)
-    if (plan.snap) this.setCursor(d.stopTick)
     if (plan.rewind) {
       this.session.rewindTo(d.cursor, false)
       this.app.platform.track('rewind', { level: this.level.id, step: d.stopTick - d.cursor })
@@ -436,8 +483,10 @@ export class Play {
     this.rec = { x: c.x, z: c.z, y: c.y }
     if (this.tutorial) this.tutorial.onResume(plan)
     this.accum = 0
-    if (this.slow && this.state.bt <= 0) this.slow = false
-    this.ts = this.slow ? BT_TS : 1
+    // time comes back on the spring: a beat of slow motion, then it snaps up to speed
+    this.ts = 0.05
+    this.tsV = 0
+    this.wakeT = WAKE_BT
     this.mode = 'play'
     this.dir = null
     this.app.ui.director.hide()
@@ -494,29 +543,34 @@ export class Play {
     }
   }
 
+  // A fatal hit: the world plays on in slow motion for a moment, then the director opens.
   die() {
     this.app.audio.death()
     this.app.renderer.fx.hit = 1
-    const left = this.session.charges
-    this.app.ui.hud.banner(left > 0 ? 'TIMELINE COLLAPSED' : 'OUT OF TIME', left > 0 ? 'Drag the slider back, then resume' : 'No rewinds left')
+    this.app.ui.hud.banner('TIMELINE COLLAPSED', 'Drag the slider back, then resume')
     this.app.platform.track('player_died', { level: this.level.id, step: this.state.tick })
-    this.freeze(true)
+    if (this.slow) { this.slow = false; this.scopeT = 0 }
+    this.stopT = -1
+    this.dyingT = DYING
+    this.latched = 0
+    this.ctrl.vx = this.ctrl.vz = 0
   }
 
-  // Cleared. With rewinds left, the run waits: finish now, or stop time and rewind to try
-  // for a higher final score (a rewind spends a charge, which is worth points of its own).
+  // Cleared. The run waits: finish now, or stop time and rewind to try for a higher final
+  // score (the first few rewinds are free of cost; past them the rewind bonus is gone).
   clear() {
     this.mode = 'cleared'
     this.ts = 0.25
+    this.stopT = -1
+    if (this.slow) { this.slow = false; this.scopeT = 0 }
     this.clearT = 0
     this.app.audio.clear()
-    const charges = this.session.charges
-    this.clearChoice = charges > 0 && !this.level.tutorial
+    this.clearChoice = !this.level.tutorial
     const secs = `${(this.state.clearTick / TPS).toFixed(2)}s`
     if (!this.clearChoice) { this.app.ui.hud.banner('CLEARED', secs); return }
     const res = finalScore(this.level, this.state, this.session.chargesUsed)
     const stars = '★'.repeat(starsFor(this.level, res.total)).padEnd(3, '☆')
-    this.app.ui.hud.banner('CLEARED', `${secs} · ${res.total.toLocaleString()} pts ${stars}  —  Enter to finish  ·  ${keyFor('stop')} to rewind for more (${charges} left)`)
+    this.app.ui.hud.banner('CLEARED', `${secs} · ${res.total.toLocaleString()} pts ${stars}  —  Enter to finish  ·  ${keyFor('stop')} to rewind for more`)
   }
 
   finish() {

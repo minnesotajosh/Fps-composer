@@ -30,7 +30,8 @@ export class Session {
     this.chargesUsed = 0
     this.maxTick = 0
   }
-  get charges() { return this.level.charges - this.chargesUsed }
+  // rewinds are unlimited; this counts the ones left before the rewind bonus is used up
+  get charges() { return Math.max(0, this.level.charges - this.chargesUsed) }
   get player() { return this.state.actors.find((a) => a.kind === 'player') }
 
   // Record the player's pose for the tick about to run, then run it.

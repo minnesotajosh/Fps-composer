@@ -10,11 +10,10 @@ export const ACTIONS = [
   { id: 'jump', label: 'Jump', keys: ['Space', ''] },
   { id: 'crouch', label: 'Crouch / slide', keys: ['KeyC', ''] },
   { id: 'fire', label: 'Shoot / punch', keys: ['Mouse0', ''] },
-  { id: 'aim', label: 'Aim', keys: ['Mouse2', ''] },
+  { id: 'aim', label: 'Aim (bullet time)', keys: ['Mouse2', 'KeyZ'] },
   { id: 'kick', label: 'Kick', keys: ['KeyF', 'KeyV'] },
   { id: 'throw', label: 'Throw weapon', keys: ['KeyG', 'Mouse1'] },
   { id: 'reload', label: 'Reload', keys: ['KeyR', ''] },
-  { id: 'slow', label: 'Bullet time', keys: ['KeyZ', 'Mouse3'] },
   { id: 'interact', label: 'Pick up / swap weapon', keys: ['KeyE', ''] },
   { id: 'stop', label: 'Stop / resume time', keys: ['KeyQ', ''] },
 ]
@@ -28,8 +27,9 @@ export function defaultBinds() {
 }
 
 // Version of the default layout. 2 moved swap weapon from E to X for bullet time; 3 put swap
-// back on E and moved bullet time to Z.
-export const BINDS_V = 3
+// back on E and moved bullet time to Z. 4 dropped the bullet-time key: aiming triggers it, and
+// Z became a second aim key.
+export const BINDS_V = 4
 
 // Any stored or pasted value ends up as a valid table: two slots per action, no key used twice.
 export function sanitizeBinds(raw, v = BINDS_V) {
@@ -39,6 +39,10 @@ export function sanitizeBinds(raw, v = BINDS_V) {
     raw = { ...raw }
     if (Array.isArray(raw.slow)) raw.slow = raw.slow.map((k) => (k === 'KeyE' ? 'KeyZ' : k))
     if (Array.isArray(raw.interact)) raw.interact = raw.interact.map((k) => (k === 'KeyX' ? 'KeyE' : k))
+  }
+  if (raw && typeof raw === 'object' && v < 4 && Array.isArray(raw.aim) && !raw.aim[1]) {
+    // bullet time now comes from aiming, so its old key becomes a second aim key
+    raw = { ...raw, aim: [raw.aim[0], (Array.isArray(raw.slow) && raw.slow[0]) || 'KeyZ'] }
   }
   if (raw && typeof raw === 'object') {
     for (const a of ACTIONS) {

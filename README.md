@@ -2,10 +2,15 @@
 
 A time-travel first-person shooter for **OpenGame Game Jam #1** (Shooter & survival track).
 
-The world runs in real time. **Bullet time** (Z) slows it right down while you slow much less; its meter
-refills slowly on its own and quickly with every kill. One key **stops** time and opens a director's slider: drag it
-back to rewind, forward again up to the moment you stopped, look around and aim, then resume.
-Resuming from an earlier moment costs one of the level's limited rewind charges. Every stop leaves
+The world runs in real time. **Aiming** down the sight (right mouse or Z) gives a couple of seconds of
+**bullet time**: the world slows right down while you slow much less. Its meter refills slowly on its
+own and quickly with every kill. Time speed moves on a spring, so going in and out of slow motion is
+elastic. One key **stops** time (the world winds down first) and opens a director's slider: drag it
+back to rewind, forward again up to the moment you stopped, look around and aim, then resume, and
+time snaps back up from a beat of slow motion. Rewinds are unlimited; each level has an allowance of
+rewinds that still earn a bonus at the end. A fatal hit plays out in slow motion before the
+director opens. Clearing a level waits for you: finish, or stop time and rewind for a higher
+score. Every stop leaves
 a **ghost**, a see-through copy of you frozen where you stopped. You go for the highest score through
 combos, kill variety and speed. The final timeline plays back as a replay that can be watched with a
 director camera, recorded to a video file, or shared as a short code.
@@ -19,7 +24,14 @@ checklist that teaches every control and mechanic in turn.
 
 The game opens on a title screen over the first level. **Play** goes to level select. Each level
 awards up to three stars: one for clearing it, and two more for beating its two score marks. The
-stars you hold unlock the next levels (Crossfire needs 2, Atrium 4, Sightlines 6, Last Stand 9).
+stars you hold unlock the next levels (Crossfire needs 2, Atrium 4, Sightlines 6, Last Stand 9,
+Hangar Zero 11, Stalls 13, Express 15, Two Bases 18, Rust Yard 21).
+
+The second five levels nod to classic shooter maps with layouts of their own: **Hangar Zero** (a
+zigzag entry, a toxic channel and a pillared hall), **Stalls** (a washroom with someone in every
+stall), **Express** (you start on a rail loop above the floor and never need to touch it), **Two
+Bases** (a mirrored capture-the-flag map with a centre rail) and **Rust Yard** (a central tower in a
+ring of rails among containers).
 **Esc** in a level opens the pause menu: resume, restart, settings, controls, level select or quit
 (the last three ask for a second press).
 
@@ -42,19 +54,18 @@ move and closes as you aim.
 | C | Crouch; press while sprinting to slide |
 | Mouse | Look |
 | Left click | Shoot, or punch when empty-handed |
-| Right click (hold) | Aim (zoom) |
+| Right click (hold) / Z | Aim (zoom); each press gives up to 2 s of bullet time |
 | F | Kick |
 | G / middle click | Throw your weapon (kills on hit, then flies back to you: catch it empty-handed) |
 | R | Reload (an empty magazine also reloads when you pull the trigger) |
-| Z / mouse 4 | Bullet time on / off |
 | E | Pick up / swap for a weapon on the floor |
 | Q | Stop / resume time |
 | While stopped: drag slider, A/D, Home/End | Move through time, from the level start up to where you stopped |
 | While stopped: drag the view | Look around and aim |
 | Esc | Pause menu |
 
-Every key can be changed under Settings → Keyboard. Saves from the build that put bullet time on E
-move it to Z and put swap back on E.
+Every key can be changed under Settings → Keyboard. There is no separate bullet-time key any more:
+saves from earlier builds keep swap on E, and the old bullet-time key becomes a second aim key.
 
 The layout follows common PC shooter defaults (Space jump, Shift sprint, crouch to slide, F for
 melee). Crouch is C rather than Ctrl because a browser game cannot stop Ctrl+W from closing the tab.
@@ -65,7 +76,8 @@ Guns have a magazine and spare rounds (pistol 8 + 16, shotgun 4 + 8, rifle 5 + 1
 enemy drops carries half a magazine and one spare. With no rounds left at all, throw it.
 
 Bullet time slows the world to 0.14× and you to 0.45×, so you move about three times as fast as
-everything else. A full meter lasts about five real seconds; it refills from empty in about 17
+everything else. Each press of aim gives up to two real seconds of it (it ends when you let go), so
+a full meter holds about three scoped moments; it refills from empty in about 17
 seconds of play, and each kill adds a fifth of it. The meter lives in the simulation, so
 replays show bullet time as slow motion.
 
@@ -98,9 +110,11 @@ Settings → Audio.
 - Stunts score without killing and keep a combo from timing out: launch (kick someone up), tackle
   (slide into them), disarm (shoot the gun out of a hand; they can only punch after that), juggle
   hits and parry (shooting a bullet out of the air).
+- A kick sends an enemy mostly up rather than away, so you can follow it and kick it again.
 - Kicked enemies fly, then lie on the ground for a moment. An enemy in flight knocks over anyone it
   hits. Melee enemies cannot reach you on a rail or a table.
-- End of level: time bonus under par, +400 per unused rewind charge, +1000 for no rewinds, and a
+- End of level: time bonus under par, +400 for each rewind of the level's allowance you did not
+  use, +1000 for no rewinds, and a
   variety bonus for four or more kill types.
 - Each level has its own OpenGame leaderboard, plus a campaign total.
 

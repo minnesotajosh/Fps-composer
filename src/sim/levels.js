@@ -83,7 +83,7 @@ export const LEVELS = [
       { type: 'rusher', x: 0, z: -8, t: 4 },
     ],
     hints: [
-      'Press {slow} for bullet time: the world slows right down, you barely do. Kills refill the meter.',
+      'Hold {aim} to aim: for a couple of seconds the world slows right down and you barely do. Kills refill the meter.',
       'Press {stop} to stop time completely. Drag the view to look around, then press {stop} to resume.',
       'Click to shoot, {reload} to reload. Empty-handed, click to punch. {kick} kicks them into the air. {throw} throws your gun: a kill sends it flying back, so catch it.',
       'While stopped, drag the slider back to rewind. Every stop leaves a ghost of you.',
@@ -239,7 +239,7 @@ export const LEVELS = [
       { type: 'drone', x: -12, z: 0, t: 8 },
       { type: 'drone', x: 12, z: 0, t: 8 },
     ],
-    hints: ['Five rewinds here. Stop time, scrub back, try the moment again.'],
+    hints: ['Rewinds are unlimited. Stop time, scrub back, try the moment again.'],
   },
   {
     // a nod to the hangar that opened a famous 90s demon shooter: zigzag entry, a toxic channel,
@@ -479,7 +479,7 @@ export const LEVELS = [
       { type: 'gunner', x: 10, z: 10, t: 15 },
       { type: 'gunner', x: -10, z: -10, t: 16 },
     ],
-    hints: ['The ring rail goes round the tower forever. Five rewinds; you will want them.'],
+    hints: ['The ring rail goes round the tower forever. Rewind as often as you need.'],
   },
 ]
 

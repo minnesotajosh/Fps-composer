@@ -350,7 +350,7 @@ function stepAirborne(s, level, e, emit) {
   const bx = rx - nx, bz = rz - nz
   e.x = rx; e.z = rz
   if (bx * bx + bz * bz > 1e-6) {
-    if (hsp > 3 && e.airT > 2) {
+    if (hsp > 1.8 && e.airT > 2) {
       const by = s.actors.find((a) => a.id === e.lby)
       killEnemy(s, emit, e, 'SLAM', by, e.vx / hsp, 0.2, e.vz / hsp, null)
       emit && emit({ t: 'slam', x: e.x, y: e.y + 1, z: e.z })
@@ -359,12 +359,12 @@ function stepAirborne(s, level, e, emit) {
     e.vx *= -0.2; e.vz *= -0.2
   }
   // a body in flight bowls over anyone it hits
-  if (hsp > 3) {
+  if (hsp > 1.8) {
     for (const o of s.enemies) {
       if (o === e || !o.alive || !o.active || o.air) continue
       const dx = o.x - e.x, dz = o.z - e.z
       if (dx * dx + dz * dz < 0.72 && ny < 1.4) {
-        launch(s, emit, o, e.vx * 0.6, 6.5, e.vz * 0.6, e.lby)
+        launch(s, emit, o, e.vx * 0.6, 7.5, e.vz * 0.6, e.lby)
         addStunt(s, emit, 'LAUNCH', o.x, 1.9, o.z, { label: 'KNOCK-ON' })
         e.vx *= 0.5; e.vz *= 0.5
       }
@@ -610,14 +610,15 @@ function stepActor(s, ctx, a, emit) {
     emit && emit({ t: 'kick', id: a.id, kind: a.kind, hit: !!hit })
     if (hit) {
       if (hit.air) {
-        hit.vy = hit.vy > 6.5 ? hit.vy : 6.5
-        hit.vx = hx * 6; hit.vz = hz * 6
+        // straight up more than away, so the kicker can follow and keep juggling
+        hit.vy = hit.vy > 8 ? hit.vy : 8
+        hit.vx = hx * 2.2; hit.vz = hz * 2.2
         hit.lby = a.id
         hit.juggle++
         emit && emit({ t: 'launch', id: hit.id, x: hit.x, y: hit.y, z: hit.z })
         addStunt(s, emit, 'BOUNCE', hit.x, hit.y + 1.9, hit.z, { label: `JUGGLE ×${hit.juggle}` })
       } else {
-        launch(s, emit, hit, hx * 6.2, 8.2, hz * 6.2, a.id)
+        launch(s, emit, hit, hx * 2.6, 10, hz * 2.6, a.id)
         addStunt(s, emit, 'LAUNCH', hit.x, 1.9, hit.z)
       }
     }
@@ -861,7 +862,7 @@ export function step(s, ctx, emit) {
   if (me && me.alive && me.act & ACT.SLOW && s.bt > 0) s.bt = Math.max(0, s.bt - BT_DRAIN)
   else if (s.bt < BT_MAX) s.bt = Math.min(BT_MAX, s.bt + BT_REGEN)
 
-  if (!s.cleared && s.enemies.every((e) => !e.alive)) {
+  if (!s.cleared && !s.playerDead && s.enemies.every((e) => !e.alive)) {
     s.cleared = true
     s.clearTick = s.tick
     emit && emit({ t: 'cleared' })
@@ -873,7 +874,8 @@ export function step(s, ctx, emit) {
 export function finalScore(level, state, chargesUsed) {
   const secs = state.clearTick / TPS
   const time = Math.max(0, Math.round((level.par - secs) * 120))
-  const unused = level.charges - chargesUsed
+  // rewinds are unlimited; the first few (the level's allowance) still cost the rewind bonus
+  const unused = Math.max(0, level.charges - chargesUsed)
   const chrono = unused * 400
   const purist = chargesUsed === 0 ? 1000 : 0
   const kinds = Object.keys(state.score.kinds).length

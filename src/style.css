@@ -102,6 +102,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .charges i { width: 12px; height: 18px; clip-path: polygon(0 0, 100% 0, 60% 50%, 100% 100%, 0 100%, 40% 50%); background: var(--accent); }
 .charges i.used { background: rgba(21, 23, 28, 0.15); }
 .charges.flash i { animation: flash 0.4s 2; }
+.charges b { font: 700 12px/18px var(--mono, monospace); color: var(--accent); margin-left: 2px; }
 @keyframes flash { 50% { background: var(--warn); } }
 .hud-tc { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; }
 .tstate { font: 800 14px var(--mono); letter-spacing: 0.2em; color: var(--ink); text-shadow: var(--hs); }
