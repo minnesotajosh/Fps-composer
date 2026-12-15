@@ -249,6 +249,13 @@ export class Renderer {
       table: new THREE.MeshStandardMaterial({ color: 0x3a3352, roughness: 0.5, metalness: 0.2, flatShading: true }),
       wall: new THREE.MeshStandardMaterial({ color: 0xbdb5e0, roughness: 0.7, flatShading: true }),
     }
+    // cheap contact darkening near the floor and a soft top light on every level surface
+    for (const m of Object.values(mats)) {
+      m.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;')
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 1.4, vWY)) * (1.0 + 0.12 * smoothstep(2.0, 5.0, vWY));')
+      }
+    }
     const edgePos = []
     for (const b of level.walls) {
       const sx = b.x1 - b.x0, sy = b.y1 - b.y0, sz = b.z1 - b.z0
@@ -466,7 +473,10 @@ export class Renderer {
       const x = lerp(b.px, b.x, alpha), y = lerp(b.py, b.y, alpha), z = lerp(b.pz, b.z, alpha)
       const sp = Math.hypot(b.vx, b.vy, b.vz)
       const dx = b.vx / sp, dy = b.vy / sp, dz = b.vz / sp
-      const len = Math.min(team ? 2.4 : 1.6, (4 * 60 - b.life + alpha) / 60 * sp)
+      // the tail starts a little past the muzzle so a fresh shot never streaks through the lens
+      const travelled = (4 * 60 - b.life + alpha) / 60 * sp - (team ? 0.9 : 0.3)
+      if (travelled <= 0.05) continue
+      const len = Math.min(team ? 2.4 : 1.6, travelled)
       const rad = team ? 0.018 : 0.03
       this._v.set(dx, dy, dz)
       this._q.setFromUnitVectors(this._z, this._v)
