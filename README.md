@@ -2,7 +2,7 @@
 
 A time-travel first-person shooter for **OpenGame Game Jam #1** (Shooter & survival track).
 
-The world runs in real time. **Bullet time** (E) slows it right down while you slow much less; its meter
+The world runs in real time. **Bullet time** (Z) slows it right down while you slow much less; its meter
 refills slowly on its own and quickly with every kill. One key **stops** time and opens a director's slider: drag it
 back to rewind, forward again up to the moment you stopped, look around and aim, then resume.
 Resuming from an earlier moment costs one of the level's limited rewind charges. Every stop leaves
@@ -46,15 +46,15 @@ move and closes as you aim.
 | F | Kick |
 | G / middle click | Throw your weapon (kills on hit, then flies back to you: catch it empty-handed) |
 | R | Reload (an empty magazine also reloads when you pull the trigger) |
-| E / mouse 4 | Bullet time on / off |
-| X | Swap for a weapon on the floor |
+| Z / mouse 4 | Bullet time on / off |
+| E | Pick up / swap for a weapon on the floor |
 | Q | Stop / resume time |
 | While stopped: drag slider, A/D, Home/End | Move through time, from the level start up to where you stopped |
 | While stopped: drag the view | Look around and aim |
 | Esc | Pause menu |
 
-Every key can be changed under Settings → Keyboard. Saves from before bullet time had swap on E;
-they move it to X on load.
+Every key can be changed under Settings → Keyboard. Saves from the build that put bullet time on E
+move it to Z and put swap back on E.
 
 The layout follows common PC shooter defaults (Space jump, Shift sprint, crouch to slide, F for
 melee). Crouch is C rather than Ctrl because a browser game cannot stop Ctrl+W from closing the tab.

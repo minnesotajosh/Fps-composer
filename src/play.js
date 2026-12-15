@@ -8,8 +8,9 @@ import { pushOutAbove, groundAt } from './sim/dmath.js'
 import { Tutorial } from './tutorial.js'
 import { keyFor } from './bindings.js'
 
-const SPEED = 4.6
-const SPRINT = 6.8
+const SPEED = 5.3
+const STRAFE = 5.9 // sideways is quicker than forward, for dodging
+const SPRINT = 7.6
 const CROUCH = 2.4
 const SLIDE_V = 9.6
 const JUMP_V = 6.2
@@ -219,12 +220,15 @@ export class Play {
     }
 
     const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw)
-    let wx = -sy * fw + cy * st, wz = -cy * fw - sy * st
-    const wl = Math.hypot(wx, wz)
-    if (wl > 0) { wx /= wl; wz /= wl }
-    const hs = Math.hypot(c.vx, c.vz)
     c.sprint = sprint && fw > 0 && !c.low
-    if (crouchHit && c.grounded && hs > 4.2 && c.slideT <= 0) {
+    // forward and sideways have their own top speeds; diagonals take the faster of the two
+    const fs = fw * (c.sprint ? SPRINT : SPEED), ss = st * STRAFE
+    let wx = -sy * fs + cy * ss, wz = -cy * fs - sy * ss
+    const wl = Math.hypot(wx, wz)
+    const cap = Math.max(Math.abs(fs), Math.abs(ss))
+    if (wl > 0) { wx *= cap / wl; wz *= cap / wl }
+    const hs = Math.hypot(c.vx, c.vz)
+    if (crouchHit && c.grounded && hs > 5.6 && c.slideT <= 0) {
       // slide: a burst of speed along the way you were already going
       c.slideT = 0.85
       c.vx = (c.vx / hs) * SLIDE_V; c.vz = (c.vz / hs) * SLIDE_V
@@ -235,14 +239,14 @@ export class Play {
       const k = Math.exp(-dt * 1.7)
       c.vx *= k; c.vz *= k
       // a little steering
-      c.vx += wx * dt * 3; c.vz += wz * dt * 3
+      c.vx += (wx / SPEED) * dt * 3; c.vz += (wz / SPEED) * dt * 3
       if (!crouchHeld && c.slideT < 0.45) c.slideT = 0
       if (Math.hypot(c.vx, c.vz) < CROUCH) c.slideT = 0
     } else {
-      const top = crouchHeld && c.grounded ? CROUCH : c.sprint ? SPRINT : SPEED
-      const acc = 1 - Math.exp(-dt * (c.grounded ? 14 : 3))
-      c.vx += (wx * top - c.vx) * acc
-      c.vz += (wz * top - c.vz) * acc
+      const k = crouchHeld && c.grounded ? CROUCH / SPEED : 1
+      const acc = 1 - Math.exp(-dt * (c.grounded ? 18 : 3.5))
+      c.vx += (wx * k - c.vx) * acc
+      c.vz += (wz * k - c.vz) * acc
     }
     if (jump && c.grounded) {
       c.vy = JUMP_V

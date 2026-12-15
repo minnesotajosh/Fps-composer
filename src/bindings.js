@@ -14,8 +14,8 @@ export const ACTIONS = [
   { id: 'kick', label: 'Kick', keys: ['KeyF', 'KeyV'] },
   { id: 'throw', label: 'Throw weapon', keys: ['KeyG', 'Mouse1'] },
   { id: 'reload', label: 'Reload', keys: ['KeyR', ''] },
-  { id: 'slow', label: 'Bullet time', keys: ['KeyE', 'Mouse3'] },
-  { id: 'interact', label: 'Swap weapon', keys: ['KeyX', ''] },
+  { id: 'slow', label: 'Bullet time', keys: ['KeyZ', 'Mouse3'] },
+  { id: 'interact', label: 'Pick up / swap weapon', keys: ['KeyE', ''] },
   { id: 'stop', label: 'Stop / resume time', keys: ['KeyQ', ''] },
 ]
 
@@ -27,16 +27,18 @@ export function defaultBinds() {
   return b
 }
 
-// Version of the default layout. 2 moved swap weapon from E to X when E became bullet time.
-export const BINDS_V = 2
+// Version of the default layout. 2 moved swap weapon from E to X for bullet time; 3 put swap
+// back on E and moved bullet time to Z.
+export const BINDS_V = 3
 
 // Any stored or pasted value ends up as a valid table: two slots per action, no key used twice.
 export function sanitizeBinds(raw, v = BINDS_V) {
   const out = defaultBinds()
-  if (raw && typeof raw === 'object' && v < 2) {
-    // an older save kept E on swap: hand it to bullet time, unless the player had moved it
+  if (raw && typeof raw === 'object' && v === 2) {
+    // a save from the layout with bullet time on E: swap goes back to E, bullet time to Z
     raw = { ...raw }
-    if (Array.isArray(raw.interact)) raw.interact = raw.interact.map((k) => (k === 'KeyE' ? 'KeyX' : k))
+    if (Array.isArray(raw.slow)) raw.slow = raw.slow.map((k) => (k === 'KeyE' ? 'KeyZ' : k))
+    if (Array.isArray(raw.interact)) raw.interact = raw.interact.map((k) => (k === 'KeyX' ? 'KeyE' : k))
   }
   if (raw && typeof raw === 'object') {
     for (const a of ACTIONS) {
