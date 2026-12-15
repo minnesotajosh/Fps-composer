@@ -115,6 +115,7 @@ export function createState(level, seed = 1) {
   const sp = level.spawn
   s.actors.push(newActor(s, 0, 'player', sp.x, sp.z, level.startWeapon))
   s.actors[0].yaw = sp.yaw
+  s.actors[0].y = s.actors[0].py = sp.y || 0
   for (const p of level.pickups) {
     s.pickups.push({ id: s.nextId++, x: p.x, z: p.z, y: p.y || 0.1, ...gun(p.type, WEAPONS[p.type].ammo) })
   }

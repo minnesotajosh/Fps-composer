@@ -47,6 +47,41 @@
       "max": 200000
     },
     {
+      "key": "l6",
+      "order": "desc",
+      "label": "Hangar Zero",
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "key": "l7",
+      "order": "desc",
+      "label": "Stalls",
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "key": "l8",
+      "order": "desc",
+      "label": "Express",
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "key": "l9",
+      "order": "desc",
+      "label": "Two Bases",
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "key": "l10",
+      "order": "desc",
+      "label": "Rust Yard",
+      "min": 0,
+      "max": 200000
+    },
+    {
       "key": "campaign",
       "order": "desc",
       "label": "Campaign total",

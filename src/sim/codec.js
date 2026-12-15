@@ -4,7 +4,8 @@
 import { FIELDS, WEAPON_IDS } from './sim.js'
 import { qPos, dqPos, qYaw, dqYaw, qPitch, dqPitch } from './dmath.js'
 import { LEVELS, TUTORIAL } from './levels.js'
-const ALL = [...LEVELS, TUTORIAL]
+// codes store a level's index here, so new levels go after the tutorial and old codes keep working
+const ALL = [...LEVELS.slice(0, 5), TUTORIAL, ...LEVELS.slice(5)]
 
 const MAGIC = 'PX3' // older codes predate reloads, bullet time and drones and no longer re-simulate
 

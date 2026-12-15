@@ -278,6 +278,7 @@ export class Renderer {
       crate: new THREE.MeshStandardMaterial({ color: 0xd6dae0, roughness: 0.8, flatShading: true }),
       table: new THREE.MeshStandardMaterial({ color: 0xbfc5cd, roughness: 0.5, metalness: 0.1, flatShading: true }),
       wall: new THREE.MeshStandardMaterial({ color: 0xe9ecf0, roughness: 0.8, flatShading: true }),
+      metal: new THREE.MeshStandardMaterial({ color: 0xa8b0bb, roughness: 0.55, metalness: 0.2, flatShading: true }),
     }
     // cheap contact darkening near the floor and a soft top light on every level surface
     for (const m of Object.values(mats)) {
@@ -305,6 +306,14 @@ export class Renderer {
         blob.position.set(m.position.x, 0.01, m.position.z)
         g.add(blob)
       }
+    }
+    // painted floor areas: no collision, only colour
+    const FLOOR = { pool: [0x7fd6bd, 0.85], tile: [0xd5dbe2, 0.9], pad: [0x9fdfe1, 0.6], rust: [0xc99a78, 0.7] }
+    for (const f of level.floors || []) {
+      const [col, op] = FLOOR[f.kind] || FLOOR.tile
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(f.x1 - f.x0, f.z1 - f.z0).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: col, roughness: f.kind === 'pool' ? 0.25 : 0.85, transparent: op < 1, opacity: op, depthWrite: false }))
+      m.position.set((f.x0 + f.x1) / 2, 0.008, (f.z0 + f.z1) / 2)
+      g.add(m)
     }
     // glowing trim along the base of the outer walls
     const trim = []

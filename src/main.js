@@ -248,7 +248,7 @@ class App {
     const meta = { level: level.id, duration_ms: Math.round(res.secs * 1000), combo: s.score.maxCombo, label: `${session.chargesUsed} rewinds` }
     const sub = await platform.submit(level.id, res.total, meta)
     const total = LEVELS.reduce((a, l) => a + (this.save.best[l.id] ? this.save.best[l.id].score : 0), 0)
-    platform.submit('campaign', total, { label: `${Object.keys(this.save.best).length}/5 levels` })
+    platform.submit('campaign', total, { label: `${LEVELS.filter((l) => this.save.best[l.id]).length}/${LEVELS.length} levels` })
     if (this.state === 'results') {
       if (sub && sub.ok) this.lastInfo.status = sub.value.best ? 'Score posted to the leaderboard. New best!' : 'Score posted to the leaderboard.'
       else this.lastInfo.status = 'Scores are unavailable right now; your best is saved on this device.'

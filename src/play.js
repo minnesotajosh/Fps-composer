@@ -6,6 +6,7 @@ import { Session } from './sim/session.js'
 import { ACT, DT, TPS, EYE, EYE_LOW, GRAV, WEAPONS, finalScore } from './sim/sim.js'
 import { pushOutAbove, groundAt } from './sim/dmath.js'
 import { Tutorial } from './tutorial.js'
+import { starsFor } from './sim/levels.js'
 import { keyFor } from './bindings.js'
 
 const SPEED = 5.3
@@ -30,7 +31,15 @@ export class Play {
     const sp = level.spawn
     this.ctrl = { x: sp.x, z: sp.z, y: 0, yaw: sp.yaw, pitch: 0, vx: 0, vz: 0, vy: 0, grounded: true, low: false, slideT: 0, eye: EYE, rail: null, railCd: 0, sprint: false }
     this.aim = 0
-    this.rec = { x: sp.x, z: sp.z, y: 0 }
+    this.rec = { x: sp.x, z: sp.z, y: sp.y || 0 }
+    if (sp.rail != null) {
+      // some levels start you riding a rail
+      const r = level.rails[sp.rail]
+      const len = Math.hypot(r.x1 - r.x0, r.z1 - r.z0)
+      const t = ((sp.x - r.x0) * (r.x1 - r.x0) + (sp.z - r.z0) * (r.z1 - r.z0)) / (len * len)
+      const fwd = (-Math.sin(sp.yaw) * (r.x1 - r.x0) - Math.cos(sp.yaw) * (r.z1 - r.z0)) / len
+      Object.assign(this.ctrl, { y: r.y, grounded: false, rail: { r, t, dir: fwd >= 0 ? 1 : -1, len, speed: RAIL_V } })
+    }
     this.tutorial = null
     this.mode = 'play' // play | frozen | cleared
     this.ts = 1
@@ -87,7 +96,9 @@ export class Play {
     else if (this.mode === 'frozen') this.updateFrozen(dt)
     else if (this.mode === 'cleared') {
       this.clearT += dt
-      if (this.clearT > 1.6) { this.finish(); return }
+      if (!this.clearChoice) { if (this.clearT > 1.6) { this.finish(); return } }
+      else if (input.actHit('stop')) { ui.hud.banner('REWIND FOR MORE', 'Drag the slider back, then resume'); this.freeze(false) } // back into the director
+      else if (this.clearT > 0.6 && (input.hit('Enter') || input.actHit('fire') || input.actHit('interact'))) { this.finish(); return }
     }
 
     if (this.tutorial) this.tutorial.update(dt)
@@ -201,6 +212,18 @@ export class Play {
       r.t += (r.dir * r.speed * dt) / len
       const ux = (r.r.x1 - r.r.x0) / len, uz = (r.r.z1 - r.r.z0) / len
       c.vx = ux * r.dir * r.speed; c.vz = uz * r.dir * r.speed
+      // at the end of a rail, carry on along one that starts where it stops (a loop, a corner)
+      if (!jump && (r.t < 0 || r.t > 1)) {
+        const ex = r.t > 1 ? r.r.x1 : r.r.x0, ez = r.t > 1 ? r.r.z1 : r.r.z0
+        for (const q of this.level.rails || []) {
+          if (q === r.r || Math.abs(q.y - r.r.y) > 0.3) continue
+          const atStart = Math.hypot(q.x0 - ex, q.z0 - ez) < 0.6
+          if (!atStart && Math.hypot(q.x1 - ex, q.z1 - ez) >= 0.6) continue
+          c.rail = { r: q, t: atStart ? 0 : 1, dir: atStart ? 1 : -1, len: Math.hypot(q.x1 - q.x0, q.z1 - q.z0), speed: r.speed }
+          this.app.audio.grind()
+          return this.move(0, fw, st, false, crouchHit, crouchHeld, sprint)
+        }
+      }
       if (jump || r.t < 0 || r.t > 1) {
         r.t = Math.max(0, Math.min(1, r.t))
         c.rail = null
@@ -292,6 +315,23 @@ export class Play {
         break
       }
     }
+  }
+
+  // Put the player on the rail they are on top of, facing the way they look. True if one was found.
+  attachRail() {
+    const c = this.ctrl
+    for (const r of this.level.rails || []) {
+      const ux = r.x1 - r.x0, uz = r.z1 - r.z0
+      const len = Math.hypot(ux, uz)
+      const t = ((c.x - r.x0) * ux + (c.z - r.z0) * uz) / (len * len)
+      if (t < 0 || t > 1 || Math.abs(c.y - r.y) > 0.4) continue
+      if (Math.hypot(c.x - (r.x0 + ux * t), c.z - (r.z0 + uz * t)) > 0.6) continue
+      const fwd = (-Math.sin(c.yaw) * ux - Math.cos(c.yaw) * uz) / len
+      c.rail = { r, t, dir: fwd >= 0 ? 1 : -1, len, speed: RAIL_V }
+      c.y = r.y; c.vy = 0; c.railCd = 0
+      return true
+    }
+    return false
   }
 
   setSlow(on) {
@@ -386,6 +426,8 @@ export class Play {
       c.vx = c.vz = c.vy = 0
       c.rail = null; c.slideT = 0; c.railCd = 0.4
       c.grounded = p.y <= groundAt(this.level.walls, p.x, p.z, 0.22, p.y + STEP) + 0.01
+      // back on a rail if you were riding one then
+      if (!c.grounded) this.attachRail()
     } else {
       // a plain stop and go keeps your momentum, even mid-jump or mid-grind
       c.rail = d.stopRail
@@ -461,11 +503,20 @@ export class Play {
     this.freeze(true)
   }
 
+  // Cleared. With rewinds left, the run waits: finish now, or stop time and rewind to try
+  // for a higher final score (a rewind spends a charge, which is worth points of its own).
   clear() {
     this.mode = 'cleared'
     this.ts = 0.25
+    this.clearT = 0
     this.app.audio.clear()
-    this.app.ui.hud.banner('CLEARED', `${(this.state.clearTick / TPS).toFixed(2)}s`)
+    const charges = this.session.charges
+    this.clearChoice = charges > 0 && !this.level.tutorial
+    const secs = `${(this.state.clearTick / TPS).toFixed(2)}s`
+    if (!this.clearChoice) { this.app.ui.hud.banner('CLEARED', secs); return }
+    const res = finalScore(this.level, this.state, this.session.chargesUsed)
+    const stars = '★'.repeat(starsFor(this.level, res.total)).padEnd(3, '☆')
+    this.app.ui.hud.banner('CLEARED', `${secs} · ${res.total.toLocaleString()} pts ${stars}  —  Enter to finish  ·  ${keyFor('stop')} to rewind for more (${charges} left)`)
   }
 
   finish() {
