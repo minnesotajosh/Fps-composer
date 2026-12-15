@@ -31,6 +31,8 @@ export class Play {
     app.renderer.buildLevel(level)
     app.ui.hud.show(level, this.session)
     app.ui.hud.hint(null)
+    app.ui.hud.banner(level.name.toUpperCase(), level.blurb)
+    this.introT = 2.4
   }
 
   get state() { return this.session.state }
@@ -43,6 +45,7 @@ export class Play {
 
     if (input.hit('Escape')) { this.app.openPause(); return }
 
+    if (this.introT > 0) { this.introT -= dt; if (this.introT <= 0 && this.mode === 'play') ui.hud.banner(null) }
     // hints, on the wall clock
     if (this.hintQ.length && this.mode !== 'rewind') {
       this.hintT -= dt

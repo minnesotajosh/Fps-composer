@@ -180,6 +180,7 @@ export class UI {
         <div class="who">${handle ? 'Agent ' + esc(handle) : 'Agent unknown'}${total ? ` · campaign ${fmt(total)}` : ''}</div>
         <div class="tag">Time moves only when you move. Freeze it, rewind it, fast-forward it. Every rewind leaves an echo of you behind that fights on, and the final timeline plays back as a replay you can record and share.</div>
         <div class="levels">${cards}</div>
+        ${Object.keys(save.replays || {}).length ? `<div class="row"><span class="muted" style="align-self:center">Your best runs:</span>${LEVELS.filter((l) => save.replays[l.id]).map((l) => `<button class="btn small" data-best="${l.id}">▶ ${esc(l.name)}</button>`).join('')}</div>` : ''}
         <div class="row">
           <button class="btn" data-act="watch">Watch a replay code</button>
           <button class="btn" data-act="settings">Settings</button>
@@ -205,6 +206,7 @@ export class UI {
       </div>`
     show('menu')
     $('menu').querySelectorAll('.lv').forEach((b) => b.addEventListener('click', () => this.app.chooseLevel(b.dataset.level)))
+    $('menu').querySelectorAll('[data-best]').forEach((b) => (b.onclick = () => this.app.watchCode(save.replays[b.dataset.best])))
     $('menu').querySelector('[data-act=watch]').onclick = () => this.watchDialog()
     $('menu').querySelector('[data-act=settings]').onclick = () => this.settings()
     $('lbSel').onchange = (e) => { this.lbLevel = e.target.value; this.loadBoard() }
