@@ -29,14 +29,14 @@ function bot(level, rewindPlan) {
     let tgt = null, bd = 1e9
     for (const e of s.enemies) if (e.alive && e.active) { const d = (e.x - x) ** 2 + (e.z - z) ** 2; if (d < bd) { bd = d; tgt = e } }
     let act = 0
-    if (!me.weapon || me.weapon.ammo === 0) {
+    if (!me.weapon) {
       let pk = null, pd = 1e9
       for (const p of s.pickups) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < pd) { pd = d; pk = p } }
-      if (me.weapon && me.weapon.ammo === 0 && tgt) act |= ACT.THROW
       const goal = pk || tgt
       if (goal) { const dx = goal.x - x, dz = goal.z - z, d = Math.hypot(dx, dz) || 1; x += dx / d * 0.07; z += dz / d * 0.07 }
       if (!pk && tgt && bd < 4) act |= ACT.FIRE
-    } else if (tgt && s.tick % 15 === 0) act |= ACT.FIRE
+    } else if (tgt && s.tick % 15 === 0) act |= ACT.FIRE // an empty magazine reloads on the trigger
+    if (me.weapon && tgt && s.tick % 240 === 120) act |= ACT.THROW
     if (tgt && bd < 4 && s.tick % 20 === 0) act |= ACT.KICK
     if (tgt && bd < 2 && s.tick % 7 === 0) act |= ACT.SLIDE
     if (tgt) yaw = Math.atan2(-(tgt.x - x), -(tgt.z - z))

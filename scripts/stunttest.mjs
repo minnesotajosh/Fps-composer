@@ -67,20 +67,20 @@ x = -7; z = -5; y = 1.0
 for (let i = 0; i < 70; i++) {
   z -= 8.5 / 60
   const e = enemyAt(-2.5, -14)
-  if (e) aimAt(e.x, e.y + 1.2, e.z)
+  if (e) aimAt(e.x, e.y + 1.72, e.z) // a headshot: a body shot only wounds
   S.advance(x, z, yaw, pitch, ACT.RAIL | (i === 40 ? ACT.FIRE : 0), emit, y)
 }
 y = 0
 expect('rail kill', kinds().GRIND >= 1)
 
-// reload: the key starts it, the magazine fills from the spare rounds when it ends
+// reload: the key starts it, and the magazine fills (rounds never run out)
 tick(0, 30)
 const w0 = { ...S.player.weapon }
 tick(ACT.RELOAD)
 const reloading = S.player.weapon.rl > 0
 tick(0, WEAPONS[w0.type].reload + 2)
 const w1 = S.player.weapon
-expect(`reload (${w0.ammo}+${w0.res} -> ${w1.ammo}+${w1.res})`, reloading && w0.ammo < WEAPONS[w0.type].ammo && w1.ammo === Math.min(WEAPONS[w0.type].ammo, w0.ammo + w0.res) && w1.ammo + w1.res === w0.ammo + w0.res)
+expect(`reload (${w0.ammo} -> ${w1.ammo})`, reloading && w0.ammo < WEAPONS[w0.type].ammo && w1.ammo === WEAPONS[w0.type].ammo)
 
 // bullet time drains while on and refills when off
 const bt0 = S.state.bt

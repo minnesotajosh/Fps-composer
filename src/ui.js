@@ -1,7 +1,9 @@
 import { LEVELS, TUTORIAL, starsFor, totalStars } from './sim/levels.js'
 import { ACTIONS, keyName, keyFor, rebind, defaultBinds } from './bindings.js'
 import { SCHEMA } from './settings.js'
-import { TPS, COMBO_WINDOW, KIND_LABEL, BT_MAX, WEAPONS } from './sim/sim.js'
+import { TPS, COMBO_WINDOW, KIND_LABEL, BT_MAX, WEAPONS, HP_MAX } from './sim/sim.js'
+
+const WEAPON_NAME = { pistol: 'pistol', shotgun: 'shotgun', rifle: 'sniper rifle', ar: 'assault rifle', boomerang: 'boomerang' }
 
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -40,10 +42,44 @@ class Hud {
     x.innerHTML = '<i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i><i class="o"></i>'
   }
   recoil() { this.spread = 1 }
+  // kill: true for a kill, 'head' for a headshot that did not kill, anything else for a hit
   hitmark(kill) {
     const x = $('crosshair')
-    x.classList.remove('hm', 'hk'); void x.offsetWidth
-    x.classList.add(kill ? 'hk' : 'hm')
+    x.classList.remove('hm', 'hk', 'hh'); void x.offsetWidth
+    x.classList.add(kill === true ? 'hk' : kill === 'head' ? 'hh' : 'hm')
+  }
+  // a damage number where a round landed
+  damage(ev, renderer) {
+    const p = renderer.project(ev.x, ev.y, ev.z)
+    if (!p.vis) return
+    const d = document.createElement('div')
+    d.className = 'dmg' + (ev.head ? ' head' : '')
+    d.textContent = Math.round(ev.dmg)
+    d.style.left = (p.x + (Math.random() - 0.5) * 30) + 'px'
+    d.style.top = p.y + 'px'
+    $('popups').appendChild(d)
+    setTimeout(() => d.remove(), 700)
+  }
+  // DOUBLE KILL and the rest, big in the middle of the view
+  callout(text, n) {
+    const c = $('callout')
+    c.textContent = text
+    c.className = 'callout'; void c.offsetWidth
+    c.className = 'callout on n' + Math.min(n, 5)
+  }
+  // which way a hit came from, as a red arc at the edge of the crosshair
+  hurt(ev, yaw) {
+    const ang = Math.atan2(-ev.dx, -ev.dz) - yaw // the bearing back toward the shooter
+    const h = $('hurtDir')
+    h.style.transform = `translate(-50%, -50%) rotate(${(-ang * 180 / Math.PI).toFixed(1)}deg)`
+    h.classList.remove('on'); void h.offsetWidth
+    h.classList.add('on')
+  }
+  scope(kind) {
+    if (this.scopeKind === kind) return
+    this.scopeKind = kind
+    $('scope').className = kind ? 'scope on ' + kind : 'scope'
+    document.body.classList.toggle('scoped', !!kind)
   }
   set(id, html) { if (this.cache[id] !== html) { this.cache[id] = html; $(id).innerHTML = html } }
   show(level, session) {
@@ -54,6 +90,7 @@ class Hud {
     this.shownScore = 0
     $('feed').innerHTML = ''
     $('popups').innerHTML = ''
+    this.scope(null)
     $('tut').classList.remove('on')
     const kb = (id, t) => `<span><kbd>${esc(keyFor(id))}</kbd> ${t}</span>`
     $('keys').innerHTML = kb('aim', 'aim · bullet time') + kb('stop', 'stop time') + kb('reload', 'reload') + kb('jump', 'jump') + kb('crouch', 'slide') + kb('kick', 'kick')
@@ -143,18 +180,30 @@ class Hud {
     const left = since <= COMBO_WINDOW && s.score.combo > 0 ? 1 - since / COMBO_WINDOW : 0
     $('comboBar').firstChild.style.width = (left * 100).toFixed(1) + '%'
     const mult = Math.min(1 + 0.5 * (s.score.combo - 1), 5)
-    this.set('comboText', left > 0 && s.score.combo > 1 ? `x${mult}` : '')
+    const live = left > 0 && s.score.combo > 1
+    this.set('comboText', live ? `COMBO <b>x${mult}</b>` : '')
+    $('comboText').classList.toggle('hot', live && mult >= 3)
     const me = s.actors.find((a) => a.kind === 'player')
+    // health
+    const hp = me ? Math.max(0, me.hp) : 0
+    const hpEl = $('hp')
+    const hcls = 'hp' + (hp < 35 ? ' low' : hp < HP_MAX ? ' hurt' : '')
+    if (hpEl.className !== hcls) hpEl.className = hcls
+    hpEl.querySelector('i').style.transform = `scaleX(${(hp / HP_MAX).toFixed(3)})`
+    this.set('hpNum', String(Math.ceil(hp)))
     const w = me && me.weapon
-    this.set('weapon', w ? esc(w.type) : 'fists')
+    this.set('weapon', w ? esc(WEAPON_NAME[w.type] || w.type) + (WEAPONS[w.type].burst ? ' <small>burst</small>' : '') : 'fists')
     let am = ''
-    if (w) {
+    if (w && WEAPONS[w.type].boomerang) {
+      am = w.out ? '<span class="note">in flight · click to punch</span>' : '<span class="note ready">ready · click to throw</span>'
+    } else if (w) {
       const def = WEAPONS[w.type]
       if (w.rl > 0) am += `<span class="rl"><i style="width:${(100 * (1 - w.rl / def.reload)).toFixed(0)}%"></i></span>`
-      for (let i = 0; i < def.ammo; i++) am += `<i class="${i < w.ammo ? '' : 'e'}"></i>`
-      am += `<span class="res">${w.res}</span>`
-      if (w.rl > 0) { /* the bar above shows the reload */ } else if (w.ammo === 0 && w.res === 0) am = `<span class="note">empty · ${esc(keyFor('throw'))} to throw</span>`
-      else if (w.ammo === 0) am = `<span class="note">${esc(keyFor('reload'))} to reload</span>` + am
+      const many = def.ammo > 15 ? ' many' : ''
+      let pips = ''
+      for (let i = 0; i < def.ammo; i++) pips += `<i class="${i < w.ammo ? '' : 'e'}"></i>`
+      am += `<span class="pips${many}">${pips}</span><span class="res">∞</span>`
+      if (w.rl <= 0 && w.ammo === 0) am = `<span class="note">${esc(keyFor('reload'))} to reload</span>` + am
     } else am = '<span class="note">click to punch</span>'
     this.set('ammo', am)
     this.drawTimeline(play, s)

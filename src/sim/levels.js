@@ -15,6 +15,9 @@ function room(w, d, h = 5) {
   ]
 }
 const deco = (b, kind) => Object.assign(b, { deco: kind })
+// wall segments along a line, each [from, to]: hseg runs along x at z, vseg along z at x
+const hseg = (z, segs, h = 3.05) => segs.map(([a, b]) => deco(box((a + b) / 2, z, b - a, 0.4, h), 'paper'))
+const vseg = (x, segs, h = 3.05) => segs.map(([a, b]) => deco(box(x, (a + b) / 2, 0.4, b - a, h), 'paper'))
 
 const rail = (x0, z0, x1, z1, y = 1.0) => ({ x0, z0, x1, z1, y })
 
@@ -43,6 +46,8 @@ export const TUTORIAL = {
     { type: 'pistol', x: 2.5, z: -3, y: 0.1 },
     { type: 'rifle', x: -5, z: -2.5, y: 0.1 },
     { type: 'pistol', x: 2, z: -12, y: 0.1 },
+    { type: 'ar', x: 4, z: 14, y: 0.1 },
+    { type: 'boomerang', x: -4, z: 14, y: 0.1 },
   ],
   enemies: [
     { type: 'gunner', x: 0, z: 5, passive: true },
@@ -99,7 +104,7 @@ const DEFS = [
     charges: 3,
     size: [12, 34],
     spawn: { x: 0, z: 0, yaw: 0 },
-    startWeapon: { type: 'pistol', ammo: 8 },
+    startWeapon: { type: 'pistol', ammo: 12 },
     walls: [
       ...room(12, 34),
       deco(box(-3.5, -6, 1.2, 1.2, 3.2), 'pillar'),
@@ -110,7 +115,7 @@ const DEFS = [
       deco(box(0, 11, 3, 1, 1.2), 'table'),
     ],
     rails: [rail(0, 8, 0, -8)],
-    pickups: [{ type: 'shotgun', x: 4.5, z: 0, y: 0.1 }],
+    pickups: [{ type: 'shotgun', x: 4.5, z: 0, y: 0.1 }, { type: 'boomerang', x: 4.5, z: 1.5, y: 0.1 }],
     enemies: [
       { type: 'gunner', x: -3, z: -14 },
       { type: 'gunner', x: 3, z: -14 },
@@ -169,7 +174,7 @@ const DEFS = [
     charges: 3,
     size: [36, 36],
     spawn: { x: 0, z: 15, yaw: 0 },
-    startWeapon: { type: 'pistol', ammo: 8 },
+    startWeapon: { type: 'pistol', ammo: 12 },
     walls: [
       ...room(36, 36),
       deco(box(-6, 8, 6, 0.8, 2.2), 'wall'),
@@ -182,7 +187,7 @@ const DEFS = [
       deco(box(14, 12, 2, 2, 2.4), 'crate'),
     ],
     rails: [rail(-14.6, 9, -14.6, -12, 1.1)],
-    pickups: [{ type: 'rifle', x: -12, z: 14, y: 0.1 }],
+    pickups: [{ type: 'rifle', x: -12, z: 14, y: 0.1 }, { type: 'ar', x: -12, z: 12.5, y: 0.1 }],
     enemies: [
       { type: 'sniper', x: -15, z: -15 },
       { type: 'sniper', x: 15, z: -15 },
@@ -204,7 +209,7 @@ const DEFS = [
     charges: 5,
     size: [28, 28],
     spawn: { x: 0, z: 0, yaw: 0 },
-    startWeapon: { type: 'shotgun', ammo: 4 },
+    startWeapon: { type: 'shotgun', ammo: 6 },
     walls: [
       ...room(28, 28),
       deco(box(-6, -6, 2.4, 2.4, 3.2), 'pillar'),
@@ -218,6 +223,7 @@ const DEFS = [
     pickups: [
       { type: 'pistol', x: -2, z: 1.5, y: 0.1 },
       { type: 'pistol', x: 2, z: 1.5, y: 0.1 },
+      { type: 'ar', x: 0, z: 1.5, y: 0.1 },
       { type: 'rifle', x: 0, z: -2.5, y: 0.1 },
     ],
     enemies: [
@@ -267,7 +273,9 @@ const DEFS = [
     rails: [rail(-13, 6, -13, -12, 1.0)],
     pickups: [
       { type: 'pistol', x: -6, z: 17, y: 0.1 },
+      { type: 'boomerang', x: -6, z: 15.5, y: 0.1 },
       { type: 'shotgun', x: 12, z: 12, y: 0.1 },
+      { type: 'ar', x: 12, z: 10.5, y: 0.1 },
       { type: 'rifle', x: 11, z: -4, y: 1.3 },
     ],
     enemies: [
@@ -295,7 +303,7 @@ const DEFS = [
     charges: 3,
     size: [22, 26],
     spawn: { x: 3, z: 11, yaw: 0 },
-    startWeapon: { type: 'pistol', ammo: 8 },
+    startWeapon: { type: 'pistol', ammo: 12 },
     walls: [
       ...room(22, 26),
       ...[-9, -6, -3, 0, 3, 6].map((z) => deco(box(-9.5, z, 3, 0.15, 2.2), 'wall')),
@@ -306,7 +314,7 @@ const DEFS = [
     ],
     floors: [{ x0: -11, x1: -8, z0: -9, z1: 6, kind: 'tile' }],
     rails: [rail(8.6, 4, 8.6, -8, 1.0)],
-    pickups: [{ type: 'shotgun', x: 0, z: 8.5, y: 0.1 }],
+    pickups: [{ type: 'shotgun', x: 0, z: 8.5, y: 0.1 }, { type: 'boomerang', x: 0, z: 7, y: 0.1 }],
     enemies: [
       { type: 'gunner', x: -9.6, z: -7.5 },
       { type: 'gunner', x: -9.6, z: -1.5 },
@@ -329,7 +337,7 @@ const DEFS = [
     charges: 3,
     size: [40, 40],
     spawn: { x: -16, z: 10, y: 2.2, yaw: 0, rail: 3 },
-    startWeapon: { type: 'pistol', ammo: 8 },
+    startWeapon: { type: 'pistol', ammo: 12 },
     walls: [
       ...room(40, 40, 6),
       deco(box(-16, 0, 2, 2, 1.2), 'crate'),
@@ -406,6 +414,7 @@ const DEFS = [
     rails: [rail(0, 14, 0, -14, 1.6)],
     pickups: [
       { type: 'pistol', x: 2, z: 23, y: 0.1 },
+      { type: 'ar', x: 2, z: 21.5, y: 0.1 },
       { type: 'shotgun', x: -5, z: -7, y: 1.3 },
     ],
     enemies: [
@@ -434,7 +443,7 @@ const DEFS = [
     charges: 5,
     size: [24, 24],
     spawn: { x: 0, z: 9.5, yaw: 0 },
-    startWeapon: { type: 'shotgun', ammo: 4 },
+    startWeapon: { type: 'shotgun', ammo: 6 },
     walls: [
       ...room(24, 24),
       deco(box(0, 0, 4, 4, 5), 'pillar'),
@@ -483,7 +492,7 @@ const DEFS = [
     charges: 3,
     size: [24, 44],
     spawn: { x: -8, z: 19, yaw: 0 },
-    startWeapon: { type: 'pistol', ammo: 8 },
+    startWeapon: { type: 'pistol', ammo: 12 },
     walls: [
       ...room(24, 44),
       deco(box(-2, 3, 0.8, 26, 3.2), 'wall'),
@@ -501,6 +510,7 @@ const DEFS = [
     rails: [rail(1, 12, 1, -8, 1.0)],
     pickups: [
       { type: 'rifle', x: -5, z: 18, y: 0.1 },
+      { type: 'boomerang', x: -5, z: 16.5, y: 0.1 },
       { type: 'shotgun', x: 6, z: 2, y: 1.3 },
     ],
     enemies: [
@@ -527,7 +537,7 @@ const DEFS = [
     charges: 3,
     size: [28, 30],
     spawn: { x: 0, z: 12.5, yaw: 0 },
-    startWeapon: { type: 'pistol', ammo: 8 },
+    startWeapon: { type: 'pistol', ammo: 12 },
     walls: [
       ...room(28, 30),
       // your house
@@ -554,6 +564,7 @@ const DEFS = [
     rails: [rail(-11, 8, -11, 0, 1.0), rail(11, 0, 11, -8, 1.0)],
     pickups: [
       { type: 'shotgun', x: -4, z: 12, y: 0.1 },
+      { type: 'ar', x: -4, z: 10.5, y: 0.1 },
       { type: 'rifle', x: 7, z: 3, y: 1.3 },
     ],
     enemies: [
@@ -579,7 +590,7 @@ const DEFS = [
     charges: 4,
     size: [30, 30],
     spawn: { x: -10, z: 10, yaw: 0 },
-    startWeapon: { type: 'pistol', ammo: 8 },
+    startWeapon: { type: 'pistol', ammo: 12 },
     walls: [
       ...room(30, 30),
       // two walls each way, broken by a wide doorway into every neighbouring room (the guards
@@ -598,6 +609,7 @@ const DEFS = [
     pickups: [
       { type: 'shotgun', x: 10, z: 12, y: 1.3 },
       { type: 'rifle', x: 0, z: -12, y: 0.1 },
+      { type: 'boomerang', x: 0, z: -10.5, y: 0.1 },
     ],
     enemies: [
       { type: 'gunner', x: 0, z: 10 },
@@ -625,7 +637,7 @@ const DEFS = [
     charges: 3,
     size: [32, 32],
     spawn: { x: -10, z: 14, yaw: 0 },
-    startWeapon: { type: 'pistol', ammo: 8 },
+    startWeapon: { type: 'pistol', ammo: 12 },
     walls: [
       ...room(32, 32),
       deco(box(0, 0, 4, 4, 0.6), 'metal'),
@@ -670,7 +682,7 @@ const DEFS = [
     charges: 5,
     size: [34, 34],
     spawn: { x: 0, z: 14, yaw: 0 },
-    startWeapon: { type: 'pistol', ammo: 8 },
+    startWeapon: { type: 'pistol', ammo: 12 },
     walls: [
       ...room(34, 34, 6),
       deco(box(0, 0, 6, 6, 5), 'metal'),
@@ -714,10 +726,67 @@ const DEFS = [
     ],
     hints: ['The catwalk ring goes all the way round the core. Sixteen of them; rewind as often as you need.'],
   },
+  {
+    // endless yellow rooms under a low ceiling: wallpaper, damp carpet, the hum of the lights
+    id: 'l16',
+    stars: [9000, 14000],
+    name: 'Backrooms',
+    blurb: 'Yellow walls, buzzing lights, doorways everywhere. They come out of the walls.',
+    theme: 'backrooms',
+    par: 60,
+    charges: 5,
+    size: [36, 36],
+    spawn: { x: 0, z: 15.5, yaw: 0 },
+    startWeapon: { type: 'pistol', ammo: 12 },
+    walls: [
+      ...room(36, 36, 3.05),
+      // rows of wallpapered walls with doorways, offset so no line runs straight through
+      ...hseg(9, [[-18, -13], [-10, -2], [1, 8], [11, 18]]),
+      ...hseg(0, [[-18, -15], [-12, -4], [-1, 6], [9, 18]]),
+      ...hseg(-9, [[-18, -11], [-8, 0], [3, 12], [15, 18]]),
+      ...vseg(-9, [[12, 18], [2, 6], [-7, -2], [-18, -13]]),
+      ...vseg(9, [[12.5, 18], [-6, -2.5], [-15, -11]]),
+      ...vseg(0, [[-6, -2.5], [-18, -12.5]]),
+      deco(box(-4.5, 4.5, 1, 1, 3.05), 'paper'),
+      deco(box(4.5, 4.5, 1, 1, 3.05), 'paper'),
+      deco(box(-13.5, -13.5, 1.2, 1.2, 3.05), 'paper'),
+      deco(box(13.5, 4.5, 1.2, 1.2, 3.05), 'paper'),
+      deco(box(-4.5, -13.5, 1, 1, 3.05), 'paper'),
+    ],
+    floors: [
+      { x0: -16, x1: -11, z0: 11, z1: 16, kind: 'damp' },
+      { x0: 3, x1: 8, z0: -7, z1: -2, kind: 'damp' },
+      { x0: -7, x1: -2, z0: -17, z1: -11, kind: 'damp' },
+    ],
+    rails: [],
+    pickups: [
+      { type: 'ar', x: -4, z: 13, y: 0.1 },
+      { type: 'boomerang', x: 4, z: 13, y: 0.1 },
+      { type: 'shotgun', x: 15, z: 6, y: 0.1 },
+      { type: 'rifle', x: -13, z: -4.5, y: 0.1 },
+    ],
+    enemies: [
+      { type: 'rusher', x: -5, z: 6 },
+      { type: 'rusher', x: 5, z: 6 },
+      { type: 'gunner', x: -13, z: 4 },
+      { type: 'gunner', x: 13, z: -4.5 },
+      { type: 'shotgunner', x: 4, z: -5, t: 3 },
+      { type: 'drone', x: -2.5, z: -5, t: 4 },
+      { type: 'rusher', x: -14.5, z: -15.5, t: 6 },
+      { type: 'rusher', x: 14.5, z: -15.5, t: 6 },
+      { type: 'gunner', x: -5, z: -15, t: 8 },
+      { type: 'sniper', x: 4.5, z: -16.5, t: 9 },
+      { type: 'shotgunner', x: -14.5, z: -4.5, t: 10 },
+      { type: 'drone', x: 13.5, z: 14, t: 11 },
+      { type: 'rusher', x: -14.5, z: 14.5, t: 12 },
+      { type: 'gunner', x: 13.5, z: -13.5, t: 13 },
+    ],
+    hints: ['No sky, no windows, just doorways. Grab the assault rifle or the boomerang by the door.'],
+  },
 ]
 
-const ORDER = ['l1', 'l2', 'l7', 'l3', 'l12', 'l6', 'l4', 'l11', 'l8', 'l13', 'l9', 'l14', 'l5', 'l10', 'l15']
-const NEED = [0, 2, 4, 6, 8, 10, 12, 14, 17, 20, 23, 26, 29, 32, 36]
+const ORDER = ['l1', 'l2', 'l7', 'l3', 'l12', 'l6', 'l4', 'l11', 'l8', 'l13', 'l9', 'l14', 'l5', 'l10', 'l16', 'l15']
+const NEED = [0, 2, 4, 6, 8, 10, 12, 14, 17, 20, 23, 26, 29, 32, 34, 36]
 export const LEVELS = ORDER.map((id, i) => Object.assign(DEFS.find((l) => l.id === id), { need: NEED[i] }))
 // every level in the order the replay codec numbers them
 export const CODEC_ORDER = [...DEFS.slice(0, 5), null, ...DEFS.slice(5)]

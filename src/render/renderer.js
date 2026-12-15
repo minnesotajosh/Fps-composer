@@ -79,13 +79,13 @@ export class Renderer {
     this.gloveMat = new THREE.MeshStandardMaterial({ color: 0x7c828c, roughness: 0.7, flatShading: true })
     this.sleeveMat = new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.9, flatShading: true })
     this.vmGuns = {}
-    for (const t of ['pistol', 'shotgun', 'rifle']) {
+    for (const t of ['pistol', 'shotgun', 'rifle', 'ar', 'boomerang']) {
       const g = makeGun(t, this.vmMat, this.vmAccent)
       g.add(makeHand(this.gloveMat, this.sleeveMat))
-      if (t !== 'pistol') {
+      if (t !== 'pistol' && t !== 'boomerang') {
         // the other hand on the pump or handguard
         const lh = makeHand(this.gloveMat, this.sleeveMat, true)
-        lh.position.set(-0.07, -0.05, t === 'shotgun' ? -0.36 : -0.27)
+        lh.position.set(-0.07, -0.05, t === 'shotgun' ? -0.36 : t === 'ar' ? -0.3 : -0.27)
         lh.rotation.set(0.1, -0.5, 0.25)
         g.add(lh)
       }
@@ -109,6 +109,8 @@ export class Renderer {
     this.vmScene.add(this.boot)
     this.vm = { reloadK: 0, kick: 0, punch: 0, swayX: 0, swayY: 0, bob: 0, type: null, throwT: 0, pick: 0, kickT: 0 }
     this.zoom = 0
+    this.zoomAmt = 0.3 // how far a full aim narrows the view: set from the gun in hand
+    this.lowHp = 0 // 0..1: how hurt the player is, for the red edge of the view
     this.fxWorldDt = 0
     this.baseFov = 78
     this.railMat = new THREE.MeshStandardMaterial({ color: 0x19c3c3, emissive: 0x0aa3a8, emissiveIntensity: 0.7, roughness: 0.3, metalness: 0.5 })
@@ -270,8 +272,16 @@ export class Renderer {
     const [w, d] = level.size
     const tex = gridTexture()
     tex.repeat.set((w + 40) / 4, (d + 40) / 4)
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(w + 40, d + 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0.05 }))
+    // the Backrooms: yellow wallpaper, damp carpet, a low ceiling of humming lights, a yellow haze
+    const bk = level.theme === 'backrooms'
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(w + 40, d + 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, color: bk ? 0xb8a25e : 0xffffff, roughness: bk ? 1 : 0.85, metalness: 0.05 }))
     g.add(floor)
+    this.scene.fog.color.set(bk ? 0xcbb873 : 0xe6e8ec)
+    this.scene.fog.near = bk ? 5 : 26
+    this.scene.fog.far = bk ? 38 : 95
+    this.scene.background.set(bk ? 0xcbb873 : 0xe6e8ec)
+    if (this.sky) this.sky.visible = !bk
+    this.flickers = []
     const mats = {
       outer: new THREE.MeshStandardMaterial({ color: 0xeff1f4, roughness: 0.9, flatShading: true }),
       pillar: new THREE.MeshStandardMaterial({ color: 0xfafbfc, roughness: 0.7, flatShading: true }),
@@ -279,7 +289,9 @@ export class Renderer {
       table: new THREE.MeshStandardMaterial({ color: 0xbfc5cd, roughness: 0.5, metalness: 0.1, flatShading: true }),
       wall: new THREE.MeshStandardMaterial({ color: 0xe9ecf0, roughness: 0.8, flatShading: true }),
       metal: new THREE.MeshStandardMaterial({ color: 0xa8b0bb, roughness: 0.55, metalness: 0.2, flatShading: true }),
+      paper: new THREE.MeshStandardMaterial({ color: 0xd9c66f, roughness: 0.95, flatShading: true }),
     }
+    if (bk) mats.outer.color.set(0xcfbb66)
     // cheap contact darkening near the floor and a soft top light on every level surface
     for (const m of Object.values(mats)) {
       m.onBeforeCompile = (sh) => {
@@ -308,7 +320,7 @@ export class Renderer {
       }
     }
     // painted floor areas: no collision, only colour
-    const FLOOR = { pool: [0x7fd6bd, 0.85], tile: [0xd5dbe2, 0.9], pad: [0x9fdfe1, 0.6], rust: [0xc99a78, 0.7], sand: [0xe8dcc0, 0.8], road: [0xa7acb3, 0.85], grass: [0xbcd6b0, 0.75] }
+    const FLOOR = { damp: [0x8f7c43, 0.55], pool: [0x7fd6bd, 0.85], tile: [0xd5dbe2, 0.9], pad: [0x9fdfe1, 0.6], rust: [0xc99a78, 0.7], sand: [0xe8dcc0, 0.8], road: [0xa7acb3, 0.85], grass: [0xbcd6b0, 0.75] }
     for (const f of level.floors || []) {
       const [col, op] = FLOOR[f.kind] || FLOOR.tile
       const m = new THREE.Mesh(new THREE.PlaneGeometry(f.x1 - f.x0, f.z1 - f.z0).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: col, roughness: f.kind === 'pool' ? 0.25 : 0.85, transparent: op < 1, opacity: op, depthWrite: false }))
@@ -328,7 +340,7 @@ export class Renderer {
     g.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x23262c, transparent: true, opacity: 0.3 })))
     // distant monoliths to give the horizon a shape
     const mono = new THREE.MeshStandardMaterial({ color: 0xd3d7dd, roughness: 1, flatShading: true })
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < (bk ? 0 : 14); i++) {
       const a = (i / 14) * Math.PI * 2 + 0.3
       const dist = 55 + (i % 3) * 12
       const h = 10 + ((i * 37) % 23)
@@ -356,6 +368,26 @@ export class Renderer {
       glow.scale.set(Math.abs(dx) + 0.8, 1, Math.abs(dz) + 0.8)
       glow.position.set(bar.position.x, 0.012, bar.position.z)
       g.add(glow)
+    }
+    if (bk) {
+      // a low ceiling tiled with fluorescent panels; a few of them flicker
+      const ch = 3.05
+      // lit by its own lamps: a plain colour, so the light from above does not leave it in shadow
+      const ceil = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xbdb38a, side: THREE.DoubleSide }))
+      ceil.position.y = ch
+      g.add(ceil)
+      const lamp = new THREE.MeshBasicMaterial({ color: 0xfffbe6 })
+      const panel = new THREE.BoxGeometry(1.2, 0.04, 0.6)
+      let n = 0
+      for (let x = -w / 2 + 3; x < w / 2; x += 4.5) {
+        for (let z = -d / 2 + 3; z < d / 2; z += 4.5) {
+          const flick = n++ % 7 === 3
+          const m = new THREE.Mesh(panel, flick ? lamp.clone() : lamp)
+          m.position.set(x, ch - 0.02, z)
+          g.add(m)
+          if (flick) this.flickers.push({ m, seed: n * 1.7 })
+        }
+      }
     }
     this.scene.add(g)
   }
@@ -406,6 +438,16 @@ export class Renderer {
       o.laser = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: e.type === 'sniper' ? 0x8a3ffc : 0xff3020, transparent: true, opacity: 0, depthWrite: false }))
       o.laser.frustumCulled = false
       this.dynamic.add(o.laser)
+      // a health bar over the head, shown once it has been hurt
+      o.hpBar = new THREE.Group()
+      const barMat = (c, op) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthTest: false, depthWrite: false })
+      const bg = new THREE.Mesh(this.hpGeo || (this.hpGeo = new THREE.PlaneGeometry(0.72, 0.08)), barMat(0x15171c, 0.55))
+      o.hpFill = new THREE.Mesh(this.hpGeo, barMat(ENEMY_COLORS[e.type] || 0xe0261c, 0.95))
+      o.hpFill.position.z = 0.001
+      bg.renderOrder = 10; o.hpFill.renderOrder = 11
+      o.hpBar.add(bg, o.hpFill)
+      o.hpBar.visible = false
+      this.dynamic.add(o.hpBar)
       o.spawnT = 0
       this.enemyObjs.set(e.id, o)
     }
@@ -493,9 +535,18 @@ export class Renderer {
       seen.add(e.id)
       o.root.visible = e.alive
       o.laser.visible = false
+      o.hpBar.visible = false
       if (o.shadow) o.shadow.visible = e.alive
       if (!e.alive) continue
       const x = lerp(e.px, e.x, alpha), z = lerp(e.pz, e.z, alpha), y = lerp(e.py ?? e.y, e.y || 0, alpha)
+      if (e.maxHp && e.hp < e.maxHp) {
+        const f = Math.max(0, e.hp / e.maxHp)
+        o.hpBar.visible = true
+        o.hpBar.position.set(x, y + (o.drone ? 0.75 : e.down > 0 && !e.air ? 0.9 : 2.25), z)
+        o.hpBar.quaternion.copy(this.camera.quaternion)
+        o.hpFill.scale.x = Math.max(0.001, f)
+        o.hpFill.position.x = -0.36 * (1 - f)
+      }
       if (o.drone) { this.poseDrone(e, o, x, y, z, alpha); continue }
       const melee = e.type === 'rusher' || e.disarmed
       const lying = e.down > 0 && !e.air
@@ -598,7 +649,8 @@ export class Renderer {
       if (!o) { o = makeGun(t.type, this.pickMat); this.dynamic.add(o); this.throwObjs.set(t.id, o) }
       seenT.add(t.id)
       o.position.set(lerp(t.px, t.x, alpha), lerp(t.py, t.y, alpha), lerp(t.pz, t.z, alpha))
-      o.rotation.set((t.spin + alpha) * 0.5, Math.atan2(t.vx, t.vz), 0)
+      if (t.boomer) o.rotation.set(0, (t.spin + alpha) * 0.55, 0) // spins flat
+      else o.rotation.set((t.spin + alpha) * 0.5, Math.atan2(t.vx, t.vz), 0)
     }
     for (const [id, o] of this.throwObjs) if (!seenT.has(id)) { this.dynamic.remove(o); this.throwObjs.delete(id) }
 
@@ -782,8 +834,10 @@ export class Renderer {
       const drop = vm.pick * 0.25 + vm.throwT * 0.3 + rk * 0.16
       // held off to the right; aiming brings it toward the centre of the view
       const z = this.zoom
-      const fwd = t === 'rifle' ? 0.16 : t === 'shotgun' ? 0.1 : 0 // long guns sit further out so the stock stays off the lens
-      g.position.set(0.19 - 0.12 * z + bx * (1 - z) + vm.swayX, -0.17 + 0.05 * z - by * (1 - z) + vm.swayY - drop + vm.kick * 0.03, -0.5 - fwd + 0.06 * z + vm.kick * 0.1)
+      const fwd = t === 'rifle' ? 0.16 : t === 'shotgun' ? 0.1 : t === 'ar' ? 0.12 : 0 // long guns sit further out so the stock stays off the lens
+      // the assault rifle comes right up to the eye, its red dot on the centre of the view
+      const cx = t === 'ar' ? 0.19 * z : 0.12 * z, cy = t === 'ar' ? 0.06 * z : 0.05 * z
+      g.position.set(0.19 - cx + bx * (1 - z) + vm.swayX, -0.17 + cy - by * (1 - z) + vm.swayY - drop + vm.kick * 0.03, -0.5 - fwd + 0.06 * z + vm.kick * 0.1)
       g.rotation.set(vm.kick * 0.45 + vm.swayY * 2 + rk * 0.5, 0.06 + vm.swayX * 2 - rk * 0.25, rk * 0.6)
     }
     const p = vm.punch
@@ -802,15 +856,21 @@ export class Renderer {
     const r = this.gl
     const u = this.post.uniforms
     u.uTime.value = this.time
-    const fov = this.baseFov * (1 - 0.3 * this.zoom)
+    const fov = this.baseFov * (1 - this.zoomAmt * this.zoom)
     if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix() }
     u.uPause.value = post.pause || 0
     u.uRewind.value = post.rewind || 0
     u.uFF.value = post.ff || 0
     u.uDead.value = post.dead || 0
-    u.uHit.value = this.fx.hit
+    u.uHit.value = Math.max(this.fx.hit, this.lowHp * 0.7)
     u.uFlash.value = this.fx.flash
     this.sky.position.copy(this.camera.position)
+    // the Backrooms' faulty lights: mostly on, now and then a stutter
+    for (const f of this.flickers || []) {
+      const t = this.time * 3 + f.seed
+      const off = Math.sin(t * 7.3) * Math.sin(t * 2.1) > 0.82 || (Math.sin(t * 0.7) > 0.97 && Math.sin(t * 40) > 0)
+      f.m.material.color.setScalar(off ? 0.45 : 1)
+    }
     // a ghost standing where the camera is would fill the screen from the inside
     const cp = this.camera.position
     for (const o of this.ghostGroup.children) o.visible = Math.hypot(o.position.x - cp.x, o.position.z - cp.z) > 0.9

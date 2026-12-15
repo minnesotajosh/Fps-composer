@@ -11,26 +11,44 @@ export const DT = 1 / TPS
 export const ACT = { FIRE: 1, THROW: 2, PICK: 4, FF: 8, KICK: 16, SLIDE: 32, RAIL: 64, RELOAD: 128, SLOW: 256 }
 export const FIELDS = 6 // x, z, yaw, pitch, act, y (feet height)
 
-// ammo: rounds in a full magazine. res: spare rounds a fresh gun carries. reload: ticks to reload.
+// Ammo is endless, but magazines are not. ammo: rounds in a full magazine. reload: ticks to
+// reload. dmg: a player round's damage (a headshot does HEAD_MULT times that). eDmg: an enemy
+// round's damage to you. zoom: how far aiming narrows the view (0..1 of the field of view).
+// burst: rounds one pull of the trigger fires, burstGap ticks apart.
 export const WEAPONS = {
-  pistol: { ammo: 8, res: 16, reload: 55, cd: 14, pSpeed: 46, eSpeed: 15, pellets: 1, spread: 0 },
-  shotgun: { ammo: 4, res: 8, reload: 75, cd: 40, pSpeed: 38, eSpeed: 13, pellets: 6, spread: 0.075 },
-  rifle: { ammo: 5, res: 10, reload: 85, cd: 30, pSpeed: 75, eSpeed: 42, pellets: 1, spread: 0 },
+  pistol: { ammo: 12, reload: 50, cd: 12, pSpeed: 46, eSpeed: 15, pellets: 1, spread: 0, dmg: 48, eDmg: 25, zoom: 0.3 },
+  shotgun: { ammo: 6, reload: 70, cd: 40, pSpeed: 38, eSpeed: 13, pellets: 6, spread: 0.075, dmg: 24, eDmg: 12, zoom: 0.25 },
+  rifle: { ammo: 5, reload: 80, cd: 34, pSpeed: 90, eSpeed: 42, pellets: 1, spread: 0, dmg: 110, eDmg: 70, zoom: 0.8 },
+  ar: { ammo: 30, reload: 65, cd: 22, pSpeed: 62, eSpeed: 20, pellets: 1, spread: 0, dmg: 30, eDmg: 15, zoom: 0.55, burst: 3, burstGap: 4 },
+  // thrown, never loaded: it always flies back to the hand that threw it
+  boomerang: { ammo: 1, reload: 1, cd: 12, boomerang: true, zoom: 0.2 },
 }
-// A gun as it is held or lies on the floor.
-const gun = (type, ammo, res, rl = 0) => ({ type, ammo, res: res ?? WEAPONS[type].res, rl })
-// A gun an enemy drops: half a magazine and one spare magazine.
-const dropped = (type) => gun(type, WEAPONS[type].ammo >> 1, WEAPONS[type].ammo)
-export const WEAPON_IDS = ['pistol', 'shotgun', 'rifle']
+export const HEAD_MULT = 2.5
+// A gun as it is held or lies on the floor. out: a boomerang that is in the air.
+const gun = (type, ammo, rl = 0) => ({ type, ammo: ammo ?? WEAPONS[type].ammo, rl, out: false })
+// A gun an enemy drops: half a magazine.
+const dropped = (type) => gun(type, Math.max(1, WEAPONS[type].ammo >> 1))
+export const WEAPON_IDS = ['pistol', 'shotgun', 'rifle', 'ar', 'boomerang']
+
+// The player's health. It comes back on its own after REGEN_DELAY ticks without a hit.
+export const HP_MAX = 100
+export const REGEN_DELAY = 150
+export const REGEN = 0.8
+const MELEE_DMG = 45
 
 export const ENEMY = {
-  gunner: { speed: 2.1, weapon: 'pistol', range: 17, prefer: 8, windup: 44, cd: 80, cdR: 50 },
-  shotgunner: { speed: 2.6, weapon: 'shotgun', range: 9, prefer: 4, windup: 38, cd: 95, cdR: 40 },
-  rusher: { speed: 3.7, weapon: null, range: 1.7, prefer: 0, windup: 18, cd: 40, cdR: 10 },
-  sniper: { speed: 0, weapon: 'rifle', range: 70, prefer: 99, windup: 105, cd: 120, cdR: 60 },
+  gunner: { speed: 2.1, weapon: 'pistol', range: 17, prefer: 8, windup: 44, cd: 80, cdR: 50, hp: 100 },
+  shotgunner: { speed: 2.6, weapon: 'shotgun', range: 9, prefer: 4, windup: 38, cd: 95, cdR: 40, hp: 120 },
+  rusher: { speed: 3.7, weapon: null, range: 1.7, prefer: 0, windup: 18, cd: 40, cdR: 10, hp: 80 },
+  sniper: { speed: 0, weapon: 'rifle', range: 70, prefer: 99, windup: 105, cd: 120, cdR: 60, hp: 90 },
   // flies at fly metres, over low cover; a kick or a juggle brings it down for good
-  drone: { speed: 2.6, weapon: 'pistol', range: 18, prefer: 7, windup: 40, cd: 90, cdR: 50, fly: 2.4 },
+  drone: { speed: 2.6, weapon: 'pistol', range: 18, prefer: 7, windup: 40, cd: 90, cdR: 50, fly: 2.4, hp: 70 },
 }
+
+// Kills within MULTI_WINDOW ticks of each other are a multi-kill: a bonus, and an extra step of combo.
+export const MULTI_WINDOW = 75
+export const MULTI_BONUS = [0, 0, 150, 300, 500, 800]
+export const MULTI_LABEL = ['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'MULTI KILL']
 
 // Bullet time, in meter units: full is BT_MAX. It drains while on, refills slowly, and kills refill it fast.
 export const BT_MAX = 1000
@@ -42,7 +60,7 @@ export const BT_STUNT = 60
 // Kills. Each kind pays once big the first time it is used in a run.
 export const BASE_POINTS = {
   SHOT: 100, HEADSHOT: 175, PUNCH: 225, THROW: 225, CROSSFIRE: 300, ECHO: 175,
-  SLAM: 325, AIRSHOT: 300, JUGGLE: 300, CRASH: 300, RICOCHET: 350,
+  SLAM: 325, AIRSHOT: 300, JUGGLE: 300, CRASH: 300, RICOCHET: 350, BOOMERANG: 200,
 }
 // Stunts: no kill, but they score and keep the combo chain alive.
 export const STUNT_POINTS = { PARRY: 150, LAUNCH: 100, TACKLE: 150, DISARM: 200, BOUNCE: 90, CATCH: 200 }
@@ -53,7 +71,7 @@ export const KIND_LABEL = {
   SLAM: 'WALL SLAM', AIRSHOT: 'AIRSHOT', JUGGLE: 'JUGGLE',
   SLIDE: 'SLIDE KILL', AERIAL: 'MIDAIR KILL', GRIND: 'RAIL KILL',
   LAUNCH: 'LAUNCH', TACKLE: 'TACKLE', DISARM: 'DISARM', PARRY: 'PARRY',
-  ECHO: 'ECHO KILL', BOUNCE: 'BOUNCE', CRASH: 'CRASH', RICOCHET: 'RICOCHET', CATCH: 'CATCH',
+  ECHO: 'ECHO KILL', BOUNCE: 'BOUNCE', CRASH: 'CRASH', RICOCHET: 'RICOCHET', CATCH: 'CATCH', BOOMERANG: 'BOOMERANG',
 }
 export const COMBO_WINDOW = 150
 export const EYE = 1.6
@@ -91,7 +109,7 @@ export function createState(level, seed = 1) {
     bullets: [],
     throws: [],
     pickups: [],
-    score: { total: 0, combo: 0, maxCombo: 0, lastKill: -9999, kills: 0, kinds: {}, recent: [], parries: 0, echoKills: 0, stunts: 0, maxJuggle: 0 },
+    score: { total: 0, combo: 0, maxCombo: 0, lastKill: -9999, kills: 0, kinds: {}, recent: [], parries: 0, echoKills: 0, stunts: 0, maxJuggle: 0, multi: 0, mkTick: -9999, maxMulti: 0 },
     playerDead: false,
     deathTick: -1,
     cleared: false,
@@ -106,7 +124,7 @@ export function createState(level, seed = 1) {
       state: 'move', timer: 0, cd: 50 + Math.floor(rngNext(s) * 70), strafe: rngNext(s) < 0.5 ? -1 : 1, strafeT: 0,
       weapon: def.weapon ? { type: def.weapon, ammo: 999 } : null, ax: 0, ay: 0, az: -1, walk: 0, deadTick: -1,
       air: false, vx: 0, vy: 0, vz: 0, airT: 0, juggle: 0, jcd: 0, down: 0, disarmed: false, lby: 0, hitCd: 0,
-      passive: !!e.passive,
+      passive: !!e.passive, hp: def.hp, maxHp: def.hp,
     })
     const en = s.enemies[s.enemies.length - 1]
     const l = Math.sqrt(en.fx * en.fx + en.fz * en.fz) || 1
@@ -117,7 +135,7 @@ export function createState(level, seed = 1) {
   s.actors[0].yaw = sp.yaw
   s.actors[0].y = s.actors[0].py = sp.y || 0
   for (const p of level.pickups) {
-    s.pickups.push({ id: s.nextId++, x: p.x, z: p.z, y: p.y || 0.1, ...gun(p.type, WEAPONS[p.type].ammo) })
+    s.pickups.push({ id: s.nextId++, x: p.x, z: p.z, y: p.y || 0.1, ...gun(p.type) })
   }
   return s
 }
@@ -125,8 +143,9 @@ export function createState(level, seed = 1) {
 function newActor(s, track, kind, x, z, weapon) {
   return {
     id: s.nextId++, track, kind, alive: true, active: true, x, z, y: 0, px: x, pz: z, py: 0,
-    yaw: 0, pitch: 0, act: 0, low: false, spd: 0, cd: 0, punchCd: 0, kickCd: 0,
-    weapon: weapon ? gun(weapon.type, weapon.ammo, weapon.res, weapon.rl) : null,
+    yaw: 0, pitch: 0, act: 0, low: false, spd: 0, cd: 0, punchCd: 0, kickCd: 0, burst: 0, bcd: 0,
+    hp: HP_MAX, hurtTick: -9999,
+    weapon: weapon ? gun(weapon.type, Math.min(weapon.ammo, WEAPONS[weapon.type].ammo), weapon.rl) : null,
   }
 }
 
@@ -230,7 +249,12 @@ function addStunt(s, emit, kind, x, y, z, extra) {
 
 function addPoints(s, emit, kind, x, y, z, byEcho, mods) {
   const sc = s.score
-  if (s.tick - sc.lastKill <= COMBO_WINDOW) sc.combo++
+  // kills close together are a multi-kill, which also pushes the combo up a further step
+  if (s.tick - sc.mkTick <= MULTI_WINDOW) sc.multi++
+  else sc.multi = 1
+  sc.mkTick = s.tick
+  if (sc.multi > sc.maxMulti) sc.maxMulti = sc.multi
+  if (s.tick - sc.lastKill <= COMBO_WINDOW) sc.combo += sc.multi >= 2 ? 2 : 1
   else sc.combo = 1
   sc.lastKill = s.tick
   if (sc.combo > sc.maxCombo) sc.maxCombo = sc.combo
@@ -250,9 +274,12 @@ function addPoints(s, emit, kind, x, y, z, byEcho, mods) {
   for (const m of tags) {
     if (!sc.kinds[m]) { sc.kinds[m] = 1; pts += 250; first = true } else sc.kinds[m]++
   }
+  const mk = Math.min(sc.multi, MULTI_BONUS.length - 1)
+  const multi = sc.multi >= 2 ? MULTI_LABEL[mk] : null
+  if (multi) pts += MULTI_BONUS[mk]
   sc.total += pts
   const label = [KIND_LABEL[kind], ...tags.map((m) => KIND_LABEL[m].replace(' KILL', ''))].join(' + ')
-  emit && emit({ t: 'points', kind, pts, label, first, style, mods: tags, combo: sc.combo, mult, x, y, z })
+  emit && emit({ t: 'points', kind, pts, label, first, style, mods: tags, combo: sc.combo, mult, multi, multiN: sc.multi, x, y, z })
 }
 
 // The way the player is moving right now, as kill modifiers.
@@ -285,10 +312,25 @@ function killActor(s, emit, a, dx, dz) {
     s.playerDead = true
     s.deathTick = s.tick
   } else if (a.weapon) {
-    s.pickups.push({ id: s.nextId++, x: a.x, z: a.z, y: 0.1, ...gun(a.weapon.type, a.weapon.ammo, a.weapon.res) })
+    if (!a.weapon.out) s.pickups.push({ id: s.nextId++, x: a.x, z: a.z, y: 0.1, ...gun(a.weapon.type, a.weapon.ammo) })
     a.weapon = null
   }
   emit && emit({ t: 'actorDie', id: a.id, kind: a.kind, x: a.x, y: a.y, z: a.z, dx, dz })
+}
+
+// A hit on the player or a ghost. Health comes back after a while without one.
+function hurtActor(s, emit, a, dmg, dx, dz) {
+  a.hp -= dmg
+  a.hurtTick = s.tick
+  if (a.hp <= 0) { a.hp = 0; killActor(s, emit, a, dx, dz); return }
+  emit && emit({ t: 'hurt', id: a.id, kind: a.kind, dmg, hp: a.hp, dx, dz })
+}
+
+// A round that does not kill outright: it takes health, a headshot HEAD_MULT times as much.
+function hurtEnemy(s, emit, e, dmg, head, kind, by, dx, dy, dz, mods) {
+  e.hp -= dmg
+  if (e.hp <= 0) { e.hp = 0; killEnemy(s, emit, e, kind, by, dx, dy, dz, mods); return }
+  emit && emit({ t: 'hit', id: e.id, head, dmg, hp: e.hp, max: e.maxHp, x: e.x, y: e.y + (head ? 1.75 : 1.2), z: e.z, mine: !!(by && by.kind === 'player') })
 }
 
 // Send an enemy into the air. It drops out of any attack it was winding up.
@@ -466,7 +508,7 @@ function stepEnemy(s, level, e, emit) {
         e.cd = def.cd
         emit && emit({ t: 'swing', id: e.id, x: e.x, z: e.z })
         // a swing cannot reach someone standing on a rail or a box
-        if (dist < def.range + 0.5 && tgt.y < 1.0) killActor(s, emit, tgt, dx, dz)
+        if (dist < def.range + 0.5 && tgt.y < 1.0) hurtActor(s, emit, tgt, MELEE_DMG, dx, dz)
       }
       return
     }
@@ -540,7 +582,7 @@ function stepActor(s, ctx, a, emit) {
 
   // pick up: automatic when empty-handed, or swap on PICK
   let pickR = a.weapon ? 0 : 1.25
-  if (inp.act & ACT.PICK) pickR = 2.3
+  if (inp.act & ACT.PICK && !(a.weapon && a.weapon.out)) pickR = 2.3
   if (pickR > 0) {
     let best = -1, bd = pickR * pickR
     for (let i = 0; i < s.pickups.length; i++) {
@@ -553,25 +595,26 @@ function stepActor(s, ctx, a, emit) {
     if (best >= 0) {
       const p = s.pickups[best]
       s.pickups.splice(best, 1)
-      if (a.weapon) s.pickups.push({ id: s.nextId++, x: a.x, z: a.z, y: Math.max(0.1, a.y + 0.1), ...gun(a.weapon.type, a.weapon.ammo, a.weapon.res) })
-      a.weapon = gun(p.type, p.ammo, p.res)
+      if (a.weapon) s.pickups.push({ id: s.nextId++, x: a.x, z: a.z, y: Math.max(0.1, a.y + 0.1), ...gun(a.weapon.type, a.weapon.ammo) })
+      a.weapon = gun(p.type, p.ammo)
+      a.burst = 0
       a.cd = 6
       emit && emit({ t: 'pickup', id: a.id, kind: a.kind, w: p.type })
     }
   }
 
-  // reloading: the key, or pulling the trigger on an empty magazine with rounds to spare
+  // reloading: the key, or pulling the trigger on an empty magazine. Rounds never run out.
   const w = a.weapon
-  if (w) {
+  if (w && !WEAPONS[w.type].boomerang) {
     if (w.rl > 0) {
       w.rl--
       if (w.rl === 0) {
-        const n = Math.min(WEAPONS[w.type].ammo - w.ammo, w.res)
-        w.ammo += n; w.res -= n
+        w.ammo = WEAPONS[w.type].ammo
         emit && emit({ t: 'reloaded', id: a.id, kind: a.kind })
       }
-    } else if (w.res > 0 && w.ammo < WEAPONS[w.type].ammo && (inp.act & ACT.RELOAD || (inp.act & ACT.FIRE && w.ammo === 0 && a.cd <= 0))) {
+    } else if (w.ammo < WEAPONS[w.type].ammo && (inp.act & ACT.RELOAD || (inp.act & ACT.FIRE && w.ammo === 0 && a.cd <= 0 && a.burst <= 0))) {
       w.rl = WEAPONS[w.type].reload
+      a.burst = 0
       emit && emit({ t: 'reload', id: a.id, kind: a.kind, w: w.type })
     }
   }
@@ -629,25 +672,49 @@ function stepActor(s, ctx, a, emit) {
   }
 
   const mods = moveMods(a)
-  if (inp.act & ACT.THROW && a.weapon) {
+  const muzzle = () => [a.x + dir[0] * 0.4, eye - 0.12 + dir[1] * 0.4, a.z + dir[2] * 0.4]
+  // the rest of a burst follows the first round by itself
+  if (a.burst > 0) {
+    const bw = a.weapon
+    if (!bw || bw.rl > 0 || bw.ammo <= 0) a.burst = 0
+    else if (--a.bcd <= 0) {
+      bw.ammo--
+      a.burst--
+      a.bcd = WEAPONS[bw.type].burstGap
+      const [ox, oy, oz] = muzzle()
+      fire(s, emit, 'p', a.id, ox, oy, oz, dir, bw.type, 'pSpeed', mods)
+    }
+  }
+  const boom = a.weapon && WEAPONS[a.weapon.type].boomerang
+  if (boom && inp.act & (ACT.THROW | ACT.FIRE) && !a.weapon.out && a.cd <= 0) {
+    // the boomerang goes out along the look and always comes back
+    const sp = 28
+    s.throws.push({
+      id: s.nextId++, src: a.id, echo: isEcho, boomer: true, age: 0, back: false, hits: [],
+      x: a.x + dir[0] * 0.5, y: eye - 0.2 + dir[1] * 0.5, z: a.z + dir[2] * 0.5, px: a.x, py: eye, pz: a.z,
+      vx: dir[0] * sp, vy: dir[1] * sp, vz: dir[2] * sp, life: 6 * TPS, type: 'boomerang', ammo: 1, spin: 0, mods,
+    })
+    a.weapon.out = true
+    a.cd = WEAPONS.boomerang.cd
+    emit && emit({ t: 'throw', id: a.id, kind: a.kind, boomer: true })
+  } else if (inp.act & ACT.THROW && a.weapon && !boom) {
     const sp = 21
     s.throws.push({
       id: s.nextId++, src: a.id, echo: isEcho, x: a.x + dir[0] * 0.5, y: eye - 0.15 + dir[1] * 0.5, z: a.z + dir[2] * 0.5,
-      px: a.x, py: eye, pz: a.z, vx: dir[0] * sp, vy: dir[1] * sp + 1.2, vz: dir[2] * sp, life: 50, type: a.weapon.type, ammo: a.weapon.ammo, res: a.weapon.res, spin: 0, mods,
+      px: a.x, py: eye, pz: a.z, vx: dir[0] * sp, vy: dir[1] * sp + 1.2, vz: dir[2] * sp, life: 50, type: a.weapon.type, ammo: a.weapon.ammo, spin: 0, mods,
     })
     a.weapon = null
+    a.burst = 0
     emit && emit({ t: 'throw', id: a.id, kind: a.kind })
-  } else if (inp.act & ACT.FIRE) {
+  } else if (inp.act & ACT.FIRE && !boom) {
     if (a.weapon) {
-      if (a.cd <= 0 && a.weapon.rl <= 0) {
-        if (a.weapon.ammo > 0) {
-          a.weapon.ammo--
-          a.cd = WEAPONS[a.weapon.type].cd
-          fire(s, emit, 'p', a.id, a.x + dir[0] * 0.4, eye - 0.12 + dir[1] * 0.4, a.z + dir[2] * 0.4, dir, a.weapon.type, 'pSpeed', mods)
-        } else if (a.weapon.res <= 0) {
-          a.cd = 10
-          emit && emit({ t: 'dry', id: a.id, kind: a.kind })
-        }
+      if (a.cd <= 0 && a.weapon.rl <= 0 && a.burst <= 0 && a.weapon.ammo > 0) {
+        const def = WEAPONS[a.weapon.type]
+        a.weapon.ammo--
+        a.cd = def.cd
+        const [ox, oy, oz] = muzzle()
+        fire(s, emit, 'p', a.id, ox, oy, oz, dir, a.weapon.type, 'pSpeed', mods)
+        if (def.burst) { a.burst = def.burst - 1; a.bcd = def.burstGap }
       }
     } else if (a.punchCd <= 0) {
       a.punchCd = 22
@@ -665,6 +732,19 @@ function stepActor(s, ctx, a, emit) {
       emit && emit({ t: 'punch', id: a.id, kind: a.kind, hit: !!hit })
       if (hit) killEnemy(s, emit, hit, 'PUNCH', a, dir[0], 0.2, dir[2], mods)
     }
+  } else if (inp.act & ACT.FIRE && boom && a.weapon.out && a.punchCd <= 0) {
+    // the hand is free while the boomerang flies: punch
+    a.punchCd = 22
+    let hit = null, hd = 2.2 * 2.2
+    for (const e of s.enemies) {
+      if (!e.alive || !e.active || e.y - a.y > 1.6 || a.y - e.y > 1.6) continue
+      const dx = e.x - a.x, dz = e.z - a.z
+      const d2 = dx * dx + dz * dz
+      if (d2 > hd || (dx * hx + dz * hz) / (Math.sqrt(d2) || 1) < 0.55) continue
+      hit = e; hd = d2
+    }
+    emit && emit({ t: 'punch', id: a.id, kind: a.kind, hit: !!hit })
+    if (hit) killEnemy(s, emit, hit, 'PUNCH', a, dir[0], 0.2, dir[2], mods)
   }
 }
 
@@ -739,14 +819,17 @@ function stepBullets(s, level, emit) {
       b.x = b.x + (qx - b.x) * t; b.y = b.y + (qy - b.y) * t; b.z = b.z + (qz - b.z) * t
       b.life = 0
       const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1
-      if (vkind === 1) killActor(s, emit, victim, b.vx / sp, b.vz / sp)
+      if (vkind === 1) hurtActor(s, emit, victim, WEAPONS[b.w].eDmg, b.vx / sp, b.vz / sp)
       else if (vkind === 3) disarm(s, emit, victim, b.vx / sp, b.vz / sp)
       else if (b.team === 'e') killEnemy(s, emit, victim, 'CROSSFIRE', null, b.vx / sp, b.vy / sp, b.vz / sp, null)
       else {
         const shooter = s.actors.find((a) => a.id === b.src)
         if (victim.air) airHit(s, emit, victim, b, head, shooter)
-        else if (victim.fly) killEnemy(s, emit, victim, 'AIRSHOT', shooter, b.vx / sp, b.vy / sp, b.vz / sp, b.mods)
-        else killEnemy(s, emit, victim, head ? 'HEADSHOT' : 'SHOT', shooter, b.vx / sp, b.vy / sp, b.vz / sp, b.mods)
+        else {
+          const dmg = WEAPONS[b.w].dmg * (head ? HEAD_MULT : 1)
+          const kind = victim.fly ? 'AIRSHOT' : head ? 'HEADSHOT' : 'SHOT'
+          hurtEnemy(s, emit, victim, dmg, head, kind, shooter, b.vx / sp, b.vy / sp, b.vz / sp, b.mods)
+        }
       }
     } else if (tHit >= 0) {
       b.x = b.x + (qx - b.x) * tHit; b.y = b.y + (qy - b.y) * tHit; b.z = b.z + (qz - b.z) * tHit
@@ -760,6 +843,7 @@ function stepBullets(s, level, emit) {
 
   for (const th of s.throws) {
     if (th.life <= 0) continue
+    if (th.boomer) { stepBoomerang(s, level, emit, th); continue }
     th.life--
     th.spin++
     th.px = th.x; th.py = th.y; th.pz = th.z
@@ -791,7 +875,7 @@ function stepBullets(s, level, emit) {
       const cx = by.x - qx, cy = by.y + 1.1 - qy, cz = by.z - qz
       if (cx * cx + cy * cy + cz * cz < CATCH_R * CATCH_R) {
         th.life = 0
-        by.weapon = gun(th.type, th.ammo, th.res)
+        by.weapon = gun(th.type, th.ammo)
         by.cd = 6
         emit && emit({ t: 'catch', id: by.id, kind: by.kind, w: th.type })
         addStunt(s, emit, 'CATCH', by.x, by.y + 2, by.z)
@@ -809,10 +893,70 @@ function stepBullets(s, level, emit) {
     if (land) {
       th.life = 0
       const [x, z] = pushOut(level.walls, th.x, th.z, 0.3)
-      s.pickups.push({ id: s.nextId++, x, z, y: 0.1, ...gun(th.type, th.ammo, th.res) })
+      s.pickups.push({ id: s.nextId++, x, z, y: 0.1, ...gun(th.type, th.ammo) })
     }
   }
   s.throws = s.throws.filter((t) => t.life > 0)
+}
+
+const BOOM_OUT = 36 // ticks a boomerang flies out before it turns (about 12 m)
+const BOOM_BACK = 27 // its top speed on the way back, m/s
+
+// A boomerang flies out, slowing, and turns for home; on the way back nothing stops it, so it
+// always reaches the hand that threw it. Everyone it passes through on the way is down.
+function stepBoomerang(s, level, emit, th) {
+  const by = s.actors.find((a) => a.id === th.src)
+  th.life--
+  th.age++
+  th.spin += 2
+  th.px = th.x; th.py = th.y; th.pz = th.z
+  if (!by || !by.alive || !by.active) { th.life = 0; return }
+  const hw = by.weapon && by.weapon.type === 'boomerang' ? by.weapon : null
+  const tx = by.x, ty = eyeOf(by) - 0.35, tz = by.z
+  if (!th.back) {
+    const k = 0.98 // it slows on the way out
+    th.vx *= k; th.vy *= k; th.vz *= k
+    if (th.age >= BOOM_OUT) th.back = true
+  } else {
+    const dx = tx - th.x, dy = ty - th.y, dz = tz - th.z
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1
+    const sp = Math.min(BOOM_BACK, 6 + (th.age - BOOM_OUT) * 0.9)
+    const f = 0.22
+    th.vx += ((dx / d) * sp - th.vx) * f
+    th.vy += ((dy / d) * sp - th.vy) * f
+    th.vz += ((dz / d) * sp - th.vz) * f
+  }
+  const qx = th.x + th.vx * DT, qy = th.y + th.vy * DT, qz = th.z + th.vz * DT
+  // a wall turns it round early on the way out; on the way back it passes through
+  if (!th.back) {
+    const t = rayWalls(level.walls, th.x, th.y, th.z, qx, qy, qz)
+    if (t >= 0 || qy < 0.1) {
+      th.back = true
+      th.vx *= -0.3; th.vy = Math.abs(th.vy) * 0.3; th.vz *= -0.3
+      emit && emit({ t: 'clank', x: th.x, y: th.y, z: th.z })
+      return
+    }
+  }
+  for (const e of s.enemies) {
+    if (!e.alive || !e.active || th.hits.includes(e.id)) continue
+    for (const sp of enemySpheres(e)) {
+      if (segSphere(th.x, th.y, th.z, qx, qy, qz, sp[0], sp[1], sp[2], sp[3] + 0.22) < 0) continue
+      th.hits.push(e.id)
+      const l = Math.sqrt(th.vx * th.vx + th.vz * th.vz) || 1
+      killEnemy(s, emit, e, 'BOOMERANG', by, th.vx / l, 0.3, th.vz / l, th.mods)
+      break
+    }
+  }
+  th.x = qx; th.y = qy; th.z = qz
+  const cx = tx - qx, cy = ty - qy, cz = tz - qz
+  const home = th.back && cx * cx + cy * cy + cz * cz < 0.8 * 0.8
+  if (home || th.life <= 0) {
+    th.life = 0
+    if (hw) hw.out = false
+    else if (!by.weapon) by.weapon = gun('boomerang')
+    else s.pickups.push({ id: s.nextId++, x: by.x, z: by.z, y: Math.max(0.1, by.y + 0.1), ...gun('boomerang') })
+    emit && emit({ t: 'bcatch', id: by.id, kind: by.kind })
+  }
 }
 
 export function step(s, ctx, emit) {
@@ -861,6 +1005,10 @@ export function step(s, ctx, emit) {
   }
   stepBullets(s, level, emit)
 
+  // health comes back after a while without a hit
+  for (const a of s.actors) {
+    if (a.alive && a.hp < HP_MAX && s.tick - a.hurtTick > REGEN_DELAY) a.hp = Math.min(HP_MAX, a.hp + REGEN)
+  }
   // the bullet-time meter follows the player's SLOW flag
   const me = s.actors[0]
   if (me && me.alive && me.act & ACT.SLOW && s.bt > 0) s.bt = Math.max(0, s.bt - BT_DRAIN)

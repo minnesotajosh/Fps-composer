@@ -24,10 +24,10 @@ checklist that teaches every control and mechanic in turn.
 
 The game opens on a title screen over the first level. **Play** goes to level select. Each level
 awards up to three stars: one for clearing it, and two more for beating its two score marks. The
-stars you hold unlock the next levels. There are fifteen, with the classic-map nods mixed in among
+stars you hold unlock the next levels. There are sixteen, with the classic-map nods mixed in among
 the originals: First Second, Crossfire, Stalls, Atrium, Cul-de-Sac, Hangar Zero, Sightlines, Long
-Doors, Express, The Keep, Two Bases, Grind Park, Last Stand, Rust Yard and Reactor (the last needs
-36 stars).
+Doors, Express, The Keep, Two Bases, Grind Park, Last Stand, Rust Yard, Backrooms (34 stars) and
+Reactor (the last needs 36 stars).
 
 The nods use layouts of their own: **Hangar Zero** (a zigzag entry, a toxic channel and a pillared
 hall), **Stalls** (a washroom with someone in every stall), **Cul-de-Sac** (two houses facing each
@@ -35,8 +35,10 @@ other across a street, a bus in the middle), **Long Doors** (double doors and a 
 **Express** (you start on a rail loop above the floor and never need to touch it), **The Keep**
 (nine stone rooms with doorways in every wall), **Two Bases** (a mirrored capture-the-flag map with
 a centre rail), **Grind Park** (a skate park of chained rails and drones), **Rust Yard** (a central
-tower in a ring of rails among containers) and **Reactor** (the finale: a core, cooling towers and a
-catwalk ring).
+tower in a ring of rails among containers), **Backrooms** (endless yellow wallpapered rooms under a
+low ceiling of flickering fluorescent panels, damp carpet and a yellow haze, with doorways
+everywhere and rushers coming through them) and **Reactor** (the finale: a core, cooling towers and
+a catwalk ring).
 **Esc** in a level opens the pause menu: resume, restart, settings, controls, level select or quit
 (the last three ask for a second press).
 
@@ -58,8 +60,8 @@ move and closes as you aim.
 | Space | Jump; jump onto a glowing rail to grind it, and again to jump off. On a rail, forward and back push you along it the way you look: momentum carries, so pushing against your motion brakes you and then reverses you |
 | C | Crouch; press while sprinting to slide. Steer a slide with the movement keys (or hold forward and turn the view); pull back to brake |
 | Mouse | Look |
-| Left click | Shoot, or punch when empty-handed |
-| Right click (hold) / Z | Aim (zoom); each press gives up to 2 s of bullet time |
+| Left click | Shoot (the assault rifle fires a three-round burst), throw the boomerang, or punch when empty-handed |
+| Right click (hold) / Z | Aim (zoom: a full scope on the sniper rifle, a red dot on the assault rifle); each press gives up to 2 s of bullet time |
 | F | Kick |
 | G / middle click | Throw your weapon (kills on hit, then flies back to you: catch it empty-handed) |
 | R | Reload (an empty magazine also reloads when you pull the trigger) |
@@ -78,8 +80,30 @@ melee). Crouch is C rather than Ctrl because a browser game cannot stop Ctrl+W f
 
 ## Guns, bullet time and drones
 
-Guns have a magazine and spare rounds (pistol 8 + 16, shotgun 4 + 8, rifle 5 + 10). A gun an
-enemy drops carries half a magazine and one spare. With no rounds left at all, throw it.
+Ammo never runs out, but magazines do: reload with R, or pull the trigger on an empty one.
+
+| Gun | Magazine | Damage (head x2.5) | Aim zoom |
+| --- | --- | --- | --- |
+| Pistol | 12 | 48 | 1.4× |
+| Shotgun | 6 | 6 pellets × 24 | 1.3× |
+| Sniper rifle | 5 | 110 | 5×, full scope |
+| Assault rifle | 30, three-round bursts | 30 a round | 2.2×, red dot |
+| Boomerang | — | kills whatever it passes through | — |
+
+The **boomerang** flies about 12 m, slowing, then turns for home; on the way back it passes through
+walls, so it always reaches your hand (BOOMERANG kills, out and back). While it flies your hand is
+free to punch, and you cannot swap it for another gun.
+
+## Health
+
+You have 100 health. Enemy rounds and swings take some of it (a pistol round 25, a shotgun pellet
+12, a sniper round 70, a rusher's swing 45), and it comes back on its own after 2.5 s without a hit.
+The edge of the view reddens as it runs low, and a red arc shows where a hit came from.
+
+Enemies have health too (gunner 100, shotgunner 120, rusher 80, sniper 90, drone 70), shown as a
+bar over the head once hurt. A headshot does 2.5 times a body shot's damage, so a pistol or rifle
+headshot drops any of them at once. Punches, kicks into walls, thrown guns, the boomerang and
+crossfire still kill outright.
 
 Bullet time slows the world to 0.14× and you to 0.45×, so you move about three times as fast as
 everything else. Each press of aim gives up to two real seconds of it (it ends when you let go), so
@@ -107,8 +131,10 @@ Settings → Audio.
 ## Scoring
 
 - Kills chain into a combo while they land within 2.5 s of game time of each other, up to x5.
+- Kills within 1.25 s of each other are a DOUBLE, TRIPLE, QUAD or MULTI KILL: +150, +300, +500 or
+  +800, and each pushes the combo up two steps instead of one.
 - Three different kill types in a row score STYLE x1.5. The first kill of each type scores +250.
-- Kill types: shot, headshot, punch, thrown weapon, crossfire (an enemy's bullet kills another enemy),
+- Kill types: shot, headshot, punch, thrown weapon, boomerang, crossfire (an enemy's bullet kills another enemy),
   wall slam (kicked into a wall), airshot (headshot on an enemy in the air) and juggle (third hit in
   the air).
 - How you were moving also counts: a kill while sliding scores x1.25, in midair x1.25, on a rail

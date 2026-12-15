@@ -4,7 +4,7 @@
 // the moment time stopped, then resume from there, as often as you like. Every stop leaves a
 // ghost. Time speed moves on a spring, so every change of pace is elastic.
 import { Session } from './sim/session.js'
-import { ACT, DT, TPS, EYE, EYE_LOW, GRAV, WEAPONS, finalScore } from './sim/sim.js'
+import { ACT, DT, TPS, EYE, EYE_LOW, GRAV, WEAPONS, HP_MAX, finalScore } from './sim/sim.js'
 import { pushOutAbove, groundAt } from './sim/dmath.js'
 import { Tutorial } from './tutorial.js'
 import { starsFor } from './sim/levels.js'
@@ -107,7 +107,9 @@ export class Play {
     }
 
     if (this.mode === 'play' || this.mode === 'frozen') {
-      const look = LOOK * (1 + ((this.app.save.settings.adsSens ?? 0.6) - 1) * this.aim)
+      // scopes that zoom further turn slower, so the aim stays steady at any magnification
+      const zr = (1 - renderer.zoomAmt * this.aim) / (1 - 0.3 * this.aim)
+      const look = LOOK * (1 + ((this.app.save.settings.adsSens ?? 0.6) - 1) * this.aim) * zr
       this.ctrl.yaw -= mx * look
       this.ctrl.pitch = Math.max(-1.45, Math.min(1.45, this.ctrl.pitch - my * look))
       renderer.vm.swayX = Math.max(-0.04, Math.min(0.04, renderer.vm.swayX - mx * 0.00012))
@@ -151,10 +153,16 @@ export class Play {
     renderer.setCamera(this.ctrl.x, this.ctrl.y + this.ctrl.eye + bob * (this.ctrl.grounded ? 1 : 0) - this.post.dead, this.ctrl.z, this.ctrl.yaw, this.ctrl.pitch, this.camRoll + slideRoll + this.post.dead * 0.4)
     const meShown = shown.actors.find((a) => a.kind === 'player')
     const deadNow = this.post.dead > 0.5
-    const held = meShown && meShown.weapon ? meShown.weapon.type : null
+    // a boomerang in flight leaves the hand empty
+    const held = meShown && meShown.weapon && !meShown.weapon.out ? meShown.weapon.type : null
+    renderer.zoomAmt = held ? WEAPONS[held].zoom : 0.3
+    renderer.lowHp = meShown && meShown.alive ? Math.max(0, 1 - meShown.hp / HP_MAX - 0.25) / 0.75 : 0
+    // the sniper rifle's scope fills the view once it is up to the eye
+    const scoped = held === 'rifle' && this.aim > 0.8 && !this.frozen
+    ui.hud.scope(scoped ? 'sniper' : held === 'ar' && this.aim > 0.7 && !this.frozen ? 'dot' : null)
     // 0..1 through a reload (0 when not reloading)
     renderer.vm.reloadK = meShown && meShown.weapon && meShown.weapon.rl > 0 ? 1 - meShown.weapon.rl / WEAPONS[meShown.weapon.type].reload : 0
-    renderer.updateViewModel(dt, held, moving, !deadNow)
+    renderer.updateViewModel(dt, held, moving, !deadNow && !scoped)
     renderer.render(this.post, !deadNow)
     ui.hud.update(this, shown)
     if (this.frozen) ui.director.update(this)
@@ -577,7 +585,7 @@ export class Play {
       case 'shot': {
         const mine = me && ev.src === me.id
         audio.shot(ev.w, mine, this.ts, mine ? 0 : pan(ev.x, ev.z))
-        if (mine) { renderer.vm.kick = ev.w === 'shotgun' ? 1.6 : 1; renderer.fx.shake = Math.max(renderer.fx.shake, ev.w === 'shotgun' ? 0.25 : 0.1) }
+        if (mine) { renderer.vm.kick = ev.w === 'shotgun' ? 1.6 : ev.w === 'ar' ? 0.6 : 1; renderer.fx.shake = Math.max(renderer.fx.shake, ev.w === 'shotgun' ? 0.25 : ev.w === 'rifle' ? 0.18 : 0.08) }
         break
       }
       case 'kill': audio.shatter(this.ts, pan(ev.x, ev.z)); break
@@ -589,14 +597,22 @@ export class Play {
         if (ev.mult >= 5) this.app.unlock('combo5')
         if (ev.kind === 'JUGGLE' || ev.kind === 'AIRSHOT') this.app.unlock('juggler')
         if (ev.mods && ev.mods.includes('GRIND')) this.app.unlock('grinder')
+        if (ev.multi) { ui.hud.callout(ev.multi, ev.multiN); audio.multi(ev.multiN) }
         break
+      case 'hit':
+        if (ev.mine) { ui.hud.hitmark(ev.head ? 'head' : 'body'); ui.hud.damage(ev, renderer); audio.hit(ev.head) }
+        break
+      case 'hurt':
+        if (me && ev.id === me.id) { renderer.fx.hit = Math.max(renderer.fx.hit, 0.35 + ev.dmg / 80); renderer.fx.shake = Math.max(renderer.fx.shake, 0.2); audio.hurt(); ui.hud.hurt(ev, this.ctrl.yaw) }
+        break
+      case 'bcatch': if (me && ev.id === me.id) { renderer.vm.pick = 0.6; audio.bcatch() } break
       case 'punch': if (me && ev.id === me.id) { renderer.vm.punch = 1; ev.hit ? audio.punch() : audio.whoosh() } break
       case 'kick': if (me && ev.id === me.id) { renderer.vm.kickT = 1; ev.hit ? audio.punch() : audio.whoosh() } break
       case 'launch': audio.launch(); break
       case 'disarm': audio.clank(); this.app.unlock('disarm'); break
       case 'slam': audio.shatter(1, pan(ev.x, ev.z)); renderer.fx.shake = Math.max(renderer.fx.shake, 0.35); break
       case 'land': audio.land(); break
-      case 'throw': if (me && ev.id === me.id) { renderer.vm.throwT = 1; audio.whoosh() } break
+      case 'throw': if (me && ev.id === me.id) { renderer.vm.throwT = ev.boomer ? 0 : 1; audio.whoosh() } break
       case 'pickup': if (me && ev.id === me.id) { renderer.vm.pick = 1; audio.pickup() } break
       case 'catch': if (me && ev.id === me.id) { renderer.vm.pick = 1; audio.pickup(); this.app.unlock('catch') } break
       case 'ricochet': audio.clank(); break

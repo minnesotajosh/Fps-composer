@@ -134,7 +134,7 @@ export class ReplayView {
         const R = Math.max(w, d) * 0.62
         renderer.lookAt(Math.cos(this.orbitA) * R, 10, Math.sin(this.orbitA) * R, px, 1, pz)
       }
-      const held = p.weapon ? p.weapon.type : null
+      const held = p.weapon && !p.weapon.out ? p.weapon.type : null
       renderer.vm.reloadK = p.weapon && p.weapon.rl > 0 ? 1 - p.weapon.rl / WEAPONS[p.weapon.type].reload : 0
       renderer.updateViewModel(dt, held, Math.hypot(p.x - p.px, p.z - p.pz) > 0.001, !!fp)
     }

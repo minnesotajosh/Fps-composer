@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node scripts/simtest.mjs && node scripts/stunttest.mjs",
+    "test": "node scripts/simtest.mjs && node scripts/stunttest.mjs && node scripts/weapontest.mjs",
     "deploy:cloudflare": "vite build && cp cloudflare/_headers dist/_headers && npx --yes wrangler@3 pages deploy dist --project-name=paradox-shift"
   },
   "repository": {

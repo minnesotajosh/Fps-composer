@@ -39,6 +39,28 @@ export function makeGun(type, mat, accent = mat) {
     add(box(0.044, 0.12, 0.06), 0, -0.07, 0.1).rotation.x = 0.3 // grip
     add(box(0.05, 0.1, 0.26), 0, -0.04, 0.27).rotation.x = 0.12 // stock
     add(box(0.054, 0.11, 0.02), 0, -0.06, 0.4) // butt pad
+  } else if (type === 'ar') {
+    add(box(0.058, 0.085, 0.3), 0, 0.02, -0.02) // receiver
+    add(box(0.054, 0.06, 0.24), 0, 0.03, -0.29) // handguard
+    for (let i = 0; i < 3; i++) add(box(0.06, 0.008, 0.012), 0, 0.064, -0.2 - i * 0.06, accent) // rail slots
+    tube(0.012, 0.2, 0, 0.035, -0.5) // barrel
+    tube(0.018, 0.05, 0, 0.035, -0.62) // flash hider
+    add(box(0.044, 0.15, 0.06), 0, -0.1, -0.1).rotation.x = -0.32 // curved magazine
+    add(box(0.044, 0.12, 0.06), 0, -0.07, 0.1).rotation.x = 0.3 // grip
+    add(box(0.04, 0.012, 0.06), 0, -0.035, 0.02) // trigger guard
+    add(box(0.05, 0.08, 0.24), 0, -0.005, 0.25) // stock
+    add(box(0.054, 0.1, 0.02), 0, -0.01, 0.37) // butt pad
+    add(box(0.05, 0.05, 0.1), 0, 0.09, -0.04) // red-dot housing
+    add(box(0.036, 0.036, 0.008), 0, 0.095, -0.09, accent) // its lens
+  } else if (type === 'boomerang') {
+    // two flat arms meeting at an elbow in the hand; it spins flat in flight
+    for (const sd of [-1, 1]) {
+      const arm = add(box(0.075, 0.022, 0.4), sd * 0.12, 0, -0.08)
+      arm.rotation.y = sd * 0.95
+      const tip = add(box(0.078, 0.026, 0.07), sd * 0.24, 0, -0.165, accent)
+      tip.rotation.y = sd * 0.95
+    }
+    add(box(0.09, 0.03, 0.09), 0, 0, 0.04) // the elbow, wrapped
   } else {
     add(box(0.056, 0.08, 0.32), 0, 0.02, -0.04) // receiver
     tube(0.013, 0.52, 0, 0.04, -0.46) // barrel
