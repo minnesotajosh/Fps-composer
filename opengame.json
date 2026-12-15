@@ -1,0 +1,104 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "Paradox Shift",
+  "tagline": "auto",
+  "description": "A time-travel FPS: pause, rewind and fast-forward a deadly firefight, leave echoes of your past self behind, and chase the perfect run.",
+  "genre": "auto",
+  "kind": "game",
+  "build": {
+    "output": "dist"
+  },
+  "controls": "auto",
+  "players": "auto",
+  "leaderboards": [
+    {
+      "key": "l1",
+      "order": "desc",
+      "label": "First Second",
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "key": "l2",
+      "order": "desc",
+      "label": "Crossfire",
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "key": "l3",
+      "order": "desc",
+      "label": "Atrium",
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "key": "l4",
+      "order": "desc",
+      "label": "Sightlines",
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "key": "l5",
+      "order": "desc",
+      "label": "Echo Chamber",
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "key": "campaign",
+      "order": "desc",
+      "label": "Campaign total",
+      "min": 0,
+      "max": 1000000
+    }
+  ],
+  "achievements": [
+    {
+      "id": "first_clear",
+      "title": "First second",
+      "description": "Clear your first level."
+    },
+    {
+      "id": "echo_kill",
+      "title": "Two of me",
+      "description": "Let one of your echoes score a kill."
+    },
+    {
+      "id": "purist",
+      "title": "No take-backs",
+      "description": "Clear a level without rewinding once."
+    },
+    {
+      "id": "combo5",
+      "title": "Chain reaction",
+      "description": "Reach a x5 combo multiplier."
+    },
+    {
+      "id": "parry",
+      "title": "Bullet time",
+      "description": "Shoot an enemy bullet out of the air."
+    },
+    {
+      "id": "crossfire",
+      "title": "Friendly fire",
+      "description": "Make an enemy shoot another enemy."
+    },
+    {
+      "id": "variety",
+      "title": "Repertoire",
+      "description": "Score five different kinds of kill in one level."
+    },
+    {
+      "id": "campaign",
+      "title": "Paradox resolved",
+      "description": "Clear all five levels."
+    },
+    {
+      "id": "director",
+      "title": "Director",
+      "description": "Record a replay video."
+    }
+  ]
+}

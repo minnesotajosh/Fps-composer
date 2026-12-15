@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paradox Shift</title>
+  <meta name="description" content="A time-travel FPS. Freeze, rewind and fast-forward a firefight, fight beside echoes of yourself, and share the perfect run." />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="boot" class="screen show">
+    <div class="logo">PARADOX<span>SHIFT</span></div>
+    <div class="boot-bar"><i></i></div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div class="hud-tl">
+      <div id="levelName" class="lvl"></div>
+      <div id="charges" class="charges"></div>
+    </div>
+    <div class="hud-tc">
+      <div id="timeState" class="tstate"></div>
+      <div id="clock" class="clock"></div>
+    </div>
+    <div class="hud-tr">
+      <div id="score" class="score">0</div>
+      <div class="combo"><div id="comboBar"><i></i></div><span id="comboText"></span></div>
+      <div id="feed" class="feed"></div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="popups"></div>
+    <div id="toast" class="toast"></div>
+    <div id="banner" class="banner"><b></b><span></span></div>
+    <div id="hint" class="hint"></div>
+    <div class="hud-br">
+      <div id="weapon" class="weapon"></div>
+      <div id="ammo" class="ammo"></div>
+    </div>
+    <div class="hud-bc"><canvas id="timeline" width="640" height="36"></canvas></div>
+    <div class="hud-bl" id="keys">
+      <span><kbd>Q</kbd> freeze</span><span><kbd>R</kbd> hold rewind</span><span><kbd>F</kbd> fast-forward</span>
+    </div>
+  </div>
+
+  <div id="menu" class="screen"></div>
+  <div id="results" class="screen"></div>
+  <div id="pause" class="screen"></div>
+  <div id="lockPrompt" class="screen"></div>
+  <div id="replayUi" class="hidden"></div>
+  <div id="modal" class="screen"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
