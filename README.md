@@ -44,7 +44,7 @@ move and closes as you aim.
 | Left click | Shoot, or punch when empty-handed |
 | Right click (hold) | Aim (zoom) |
 | F | Kick |
-| G / middle click | Throw your weapon (kills on hit) |
+| G / middle click | Throw your weapon (kills on hit, then flies back to you: catch it empty-handed) |
 | R | Reload (an empty magazine also reloads when you pull the trigger) |
 | E / mouse 4 | Bullet time on / off |
 | X | Swap for a weapon on the floor |
@@ -72,6 +72,19 @@ replays show bullet time as slow motion.
 Drones fly at head height and above over low cover, and shoot from the air. Shooting one down
 is an AIRSHOT. Jump and kick one out of the air and it CRASHES when it hits the floor (or slams
 into a wall).
+
+## Throwing
+
+A thrown gun that kills flies back toward you in an arc. If your hands are empty when it reaches
+you, you catch it (CATCH). On the way back it can hit someone else (RICOCHET), and then return
+again, up to three times. A gun nobody catches lands on the floor.
+
+## Music
+
+The score is generated in the browser, with no audio files: soft pads over four chords in D
+dorian, a sparse plucked pattern with an echo, and a quiet pulse in play. Bullet time halves its
+tempo and darkens it, stopped time leaves only the pads, and it has its own volume slider under
+Settings → Audio.
 
 ## Scoring
 

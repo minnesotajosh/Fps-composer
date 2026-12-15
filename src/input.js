@@ -59,11 +59,12 @@ export class Input {
       }
     }, true)
     canvas.addEventListener('mousedown', (e) => {
-      if (!this.locked) {
-        // with the cursor free (time stopped), dragging on the view looks around
-        if (this.dragLook) { this.dragging = true; canvas.style.cursor = 'grabbing'; e.preventDefault() }
-        return
-      }
+      if (!this.locked && this.dragLook) { this.dragging = true; canvas.style.cursor = 'grabbing'; e.preventDefault() }
+    })
+    // While the pointer is locked, presses are heard on the window: inside an embedding frame
+    // (such as a preview pane) the right button can land somewhere other than the canvas.
+    addEventListener('mousedown', (e) => {
+      if (!this.locked || this.capture) return
       e.preventDefault()
       const k = 'Mouse' + e.button
       this.keys.add(k); this.pressed.add(k)
@@ -74,7 +75,8 @@ export class Input {
       if (this.keys.has(k)) { this.keys.delete(k); this.released.add(k) }
       if (this.dragging) { this.dragging = false; canvas.style.cursor = '' }
     })
-    canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+    // no page menu on right click anywhere in play (it would steal the aim button)
+    addEventListener('contextmenu', (e) => { if (this.locked || this.inGame) e.preventDefault() })
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas
       this.mdx = this.mdy = 0

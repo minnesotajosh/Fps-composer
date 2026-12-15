@@ -85,7 +85,7 @@ export const LEVELS = [
     hints: [
       'Press {slow} for bullet time: the world slows right down, you barely do. Kills refill the meter.',
       'Press {stop} to stop time completely. Drag the view to look around, then press {stop} to resume.',
-      'Click to shoot, {reload} to reload. Empty-handed, click to punch. {kick} kicks them into the air. {throw} throws your gun.',
+      'Click to shoot, {reload} to reload. Empty-handed, click to punch. {kick} kicks them into the air. {throw} throws your gun: a kill sends it flying back, so catch it.',
       'While stopped, drag the slider back to rewind. Every stop leaves a ghost of you.',
     ],
   },

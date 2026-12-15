@@ -22,7 +22,7 @@ const STEPS = [
   { id: 'drone', short: 'Down a drone', text: `The drone hovers at the back right. Shoot it down, or jump and kick it out of the air for a CRASH.`, done: (t) => t.flags.drone },
   { id: 'rail', short: 'Grind a rail', text: `Jump onto the glowing rail on the left and grind it. ${K('jump')} jumps off. Kills on a rail score ×1.5.`, done: (t) => t.flags.rail },
   { id: 'stop', short: 'Stop and rewind', text: `Press ${K('stop')} to stop time. Drag the slider at the bottom back a little, then press ${K('stop')} again to resume from there.`, done: (t) => t.session.chargesUsed > 0 },
-  { id: 'finish', short: 'Clear the hall', text: `Finish the last dummies. Kills within 2.5 s chain a combo; mixing kinds pays more. ${K('throw')} throws your gun. Out of dummies? Stop time and rewind.`, done: (t) => t.s.cleared },
+  { id: 'finish', short: 'Clear the hall', text: `Finish the last dummies. Kills within 2.5 s chain a combo; mixing kinds pays more. ${K('throw')} throws your gun; a kill sends it back to you, so catch it empty-handed. Out of dummies? Stop time and rewind.`, done: (t) => t.s.cleared },
 ]
 
 export class Tutorial {

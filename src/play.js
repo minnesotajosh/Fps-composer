@@ -433,6 +433,8 @@ export class Play {
       case 'land': audio.land(); break
       case 'throw': if (me && ev.id === me.id) { renderer.vm.throwT = 1; audio.whoosh() } break
       case 'pickup': if (me && ev.id === me.id) { renderer.vm.pick = 1; audio.pickup() } break
+      case 'catch': if (me && ev.id === me.id) { renderer.vm.pick = 1; audio.pickup(); this.app.unlock('catch') } break
+      case 'ricochet': audio.clank(); break
       case 'dry': if (me && ev.id === me.id) audio.dry(); break
       case 'reload': if (me && ev.id === me.id) audio.reload(false); break
       case 'reloaded': if (me && ev.id === me.id) audio.reload(true); break

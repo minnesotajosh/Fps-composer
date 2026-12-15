@@ -13,6 +13,7 @@ export const SCHEMA = [
   { tab: 'Video', key: 'xhColor', label: 'Crosshair colour', type: 'select', options: [['ink', 'Black'], ['teal', 'Teal'], ['red', 'Red'], ['white', 'White']], def: 'ink' },
   { tab: 'Video', key: 'shake', label: 'Screen shake', type: 'range', min: 0, max: 1, step: 0.05, def: 1 },
   { tab: 'Audio', key: 'volume', label: 'Volume', type: 'range', min: 0, max: 1, step: 0.05, def: 0.8 },
+  { tab: 'Audio', key: 'music', label: 'Music', type: 'range', min: 0, max: 1, step: 0.05, def: 0.5 },
   { tab: 'Game', key: 'unlockAll', label: 'Unlock all levels', type: 'bool', def: false },
 ]
 

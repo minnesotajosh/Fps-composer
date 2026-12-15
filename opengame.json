@@ -119,6 +119,11 @@
       "id": "grinder",
       "title": "Rail rider",
       "description": "Kill an enemy while grinding a rail."
+    },
+    {
+      "id": "catch",
+      "title": "Boomerang",
+      "description": "Catch your own thrown gun as it flies back from a kill."
     }
   ]
 }

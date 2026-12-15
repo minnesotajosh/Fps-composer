@@ -1,3 +1,5 @@
+import { Music } from './music.js'
+
 // Synthesised sound: no audio files. Every world sound is pitched by the time scale
 // at the moment it plays, and a drone follows the flow of time.
 
@@ -7,6 +9,7 @@ export class Audio {
     this.muted = false
     this.hostMuted = false
     this.volume = 0.8
+    this.musicVol = 0.5
   }
   unlock() {
     if (!this.ctx) {
@@ -26,9 +29,18 @@ export class Audio {
       const d = this.noise.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
       this.startDrone()
+      this.music = new Music(c, this.master, this.noise)
+      this.music.setVolume(this.musicVol)
       this.applyGain()
     }
     if (this.ctx.state === 'suspended') this.ctx.resume()
+  }
+  setMusicVolume(v) { this.musicVol = v; if (this.music) this.music.setVolume(v) }
+  // menus: the score without the world's drone
+  menuScene() {
+    if (!this.ctx) return
+    if (this.music) this.music.set('menu')
+    this.droneGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.3)
   }
   setHostMuted(m) { this.hostMuted = m; this.applyGain() }
   setMuted(m) { this.muted = m; this.applyGain() }
@@ -73,6 +85,7 @@ export class Audio {
     for (const [o, f] of this.droneOsc) o.frequency.setTargetAtTime(f * (mode === 'rewind' ? 0.7 : k), t, 0.08)
     this.droneFilter.frequency.setTargetAtTime(mode === 'pause' ? 160 : 220 + ts * 900, t, 0.1)
     this.droneGain.gain.setTargetAtTime(level * (mode === 'pause' ? 0.08 : 0.06 + ts * 0.06), t, 0.15)
+    if (this.music) this.music.set(mode === 'pause' || level < 1 ? 'pause' : 'play', ts)
   }
 
   env(g, t, a, peak, dec) {

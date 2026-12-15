@@ -97,6 +97,16 @@ tick(ACT.KICK)
 y = 0
 tick(0, 120)
 expect('drone kicked down (CRASH)', kinds().CRASH === 1)
+// boomerang: throw the gun into a dummy, stand still, and catch it on the way back
+{
+  const e = S.state.enemies.find((q) => q.alive && !q.fly)
+  x = e.x; z = e.z + 5; y = 0
+  tick(0, 10)
+  aimAt(e.x, 1.2, e.z)
+  const had = S.player.weapon && S.player.weapon.type
+  tick(ACT.THROW); tick(0, 90)
+  expect(`thrown gun kills, flies back and is caught (${had})`, kinds().THROW >= 1 && kinds().CATCH === 1 && S.player.weapon && S.player.weapon.type === had)
+}
 console.log('  events:', log.join(' | '))
 
 const s = S.state

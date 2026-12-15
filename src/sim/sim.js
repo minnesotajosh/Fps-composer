@@ -42,10 +42,10 @@ export const BT_STUNT = 60
 // Kills. Each kind pays once big the first time it is used in a run.
 export const BASE_POINTS = {
   SHOT: 100, HEADSHOT: 175, PUNCH: 225, THROW: 225, CROSSFIRE: 300, ECHO: 175,
-  SLAM: 325, AIRSHOT: 300, JUGGLE: 300, CRASH: 300,
+  SLAM: 325, AIRSHOT: 300, JUGGLE: 300, CRASH: 300, RICOCHET: 350,
 }
 // Stunts: no kill, but they score and keep the combo chain alive.
-export const STUNT_POINTS = { PARRY: 150, LAUNCH: 100, TACKLE: 150, DISARM: 200, BOUNCE: 90 }
+export const STUNT_POINTS = { PARRY: 150, LAUNCH: 100, TACKLE: 150, DISARM: 200, BOUNCE: 90, CATCH: 200 }
 // How the player was moving when they scored a kill.
 export const MOD_MULT = { SLIDE: 1.25, AERIAL: 1.25, GRIND: 1.5 }
 export const KIND_LABEL = {
@@ -53,13 +53,27 @@ export const KIND_LABEL = {
   SLAM: 'WALL SLAM', AIRSHOT: 'AIRSHOT', JUGGLE: 'JUGGLE',
   SLIDE: 'SLIDE KILL', AERIAL: 'MIDAIR KILL', GRIND: 'RAIL KILL',
   LAUNCH: 'LAUNCH', TACKLE: 'TACKLE', DISARM: 'DISARM', PARRY: 'PARRY',
-  ECHO: 'ECHO KILL', BOUNCE: 'BOUNCE', CRASH: 'CRASH',
+  ECHO: 'ECHO KILL', BOUNCE: 'BOUNCE', CRASH: 'CRASH', RICOCHET: 'RICOCHET', CATCH: 'CATCH',
 }
 export const COMBO_WINDOW = 150
 export const EYE = 1.6
 export const EYE_LOW = 0.95
 export const GRAV = 16
 const JUGGLE_KILL = 3
+const THROW_BOUNCES = 3 // a thrown gun that kills flies back to its thrower, up to this many times
+const CATCH_R = 1.3 // how close a returning gun must pass to be caught
+
+// Send a thrown gun back along an arc that ends at the thrower's chest.
+function bounceBack(s, th, by) {
+  th.bounces = (th.bounces || 0) + 1
+  const tx = by.x, ty = by.y + 1.2, tz = by.z
+  const dx = tx - th.x, dy = ty - th.y, dz = tz - th.z
+  const d = Math.sqrt(dx * dx + dz * dz)
+  const T = Math.max(0.35, Math.min(0.9, d / 14))
+  th.vx = dx / T; th.vz = dz / T
+  th.vy = dy / T + 0.5 * 9 * T
+  th.life = Math.ceil(T * TPS) + 45
+}
 
 const ACTOR_SPHERES = [[1.58, 0.26], [1.15, 0.34], [0.6, 0.3]]
 const ACTOR_LOW = [[0.98, 0.26], [0.62, 0.34], [0.28, 0.26]]
@@ -755,18 +769,35 @@ function stepBullets(s, level, emit) {
         if (t >= 0 && (tHit < 0 || t < tHit) && t < vt) { victim = e; vt = t }
       }
     }
+    const by = s.actors.find((a) => a.id === th.src)
     if (victim) {
       const sp = Math.sqrt(th.vx * th.vx + th.vz * th.vz) || 1
-      const by = s.actors.find((a) => a.id === th.src)
-      killEnemy(s, emit, victim, 'THROW', by, th.vx / sp, 0.3, th.vz / sp, th.mods)
-      th.x = victim.x; th.z = victim.z
+      killEnemy(s, emit, victim, th.bounces ? 'RICOCHET' : 'THROW', by, th.vx / sp, 0.3, th.vz / sp, th.mods)
+      th.x = th.x + (qx - th.x) * vt; th.y = th.y + (qy - th.y) * vt; th.z = th.z + (qz - th.z) * vt
+      if (by && by.alive && (th.bounces || 0) < THROW_BOUNCES) {
+        bounceBack(s, th, by)
+        emit && emit({ t: 'ricochet', x: th.x, y: th.y, z: th.z })
+        continue
+      }
       land = true
-    } else if (tHit >= 0) {
+    } else if (th.bounces && by && by.alive && !by.weapon) {
+      // on the way back: an empty hand catches it
+      const cx = by.x - qx, cy = by.y + 1.1 - qy, cz = by.z - qz
+      if (cx * cx + cy * cy + cz * cz < CATCH_R * CATCH_R) {
+        th.life = 0
+        by.weapon = gun(th.type, th.ammo, th.res)
+        by.cd = 6
+        emit && emit({ t: 'catch', id: by.id, kind: by.kind, w: th.type })
+        addStunt(s, emit, 'CATCH', by.x, by.y + 2, by.z)
+        continue
+      }
+    }
+    if (!victim && tHit >= 0) {
       th.x = th.x + (qx - th.x) * tHit - th.vx * DT * 0.3
       th.z = th.z + (qz - th.z) * tHit - th.vz * DT * 0.3
       land = true
       emit && emit({ t: 'clank', x: th.x, y: th.y, z: th.z })
-    } else {
+    } else if (!victim) {
       th.x = qx; th.y = qy; th.z = qz
     }
     if (land) {

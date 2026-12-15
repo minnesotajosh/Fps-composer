@@ -77,6 +77,7 @@ class App {
     this.input.invert = st.invert
     this.input.raw = st.raw
     this.audio.volume = st.volume
+    this.audio.setMusicVolume(st.music)
     this.audio.applyGain()
     this.renderer.baseFov = st.fov
     this.renderer.shakeScale = st.shake
@@ -363,6 +364,7 @@ class App {
     const [w, d] = level.size
     const R = Math.min(w, d) * 0.36
     r.updateFx(dt * 0.2, dt)
+    this.audio.menuScene()
     r.sync(s, 1, {})
     r.lookAt(Math.cos(this.menuAngle) * R, 3.2, Math.sin(this.menuAngle) * R, 0, 1.4, 0)
     r.render({ pause: 0.12 }, false)
