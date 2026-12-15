@@ -15,6 +15,8 @@ const STRAFE = 5.9 // sideways is quicker than forward, for dodging
 const SPRINT = 7.6
 const CROUCH = 2.4
 const SLIDE_V = 9.6
+const SLIDE_TURN = 3.2 // radians per second a slide can carve
+const SLIDE_BRAKE = 4.5 // how hard pulling back slows a slide
 const JUMP_V = 6.2
 const RAIL_V = 8.5
 const STEP = 0.35
@@ -309,10 +311,21 @@ export class Play {
     }
     if (c.slideT > 0) {
       c.slideT -= dt
-      const k = Math.exp(-dt * 1.7)
-      c.vx *= k; c.vz *= k
-      // a little steering
-      c.vx += (wx / SPEED) * dt * 3; c.vz += (wz / SPEED) * dt * 3
+      let sp = Math.hypot(c.vx, c.vz) * Math.exp(-dt * 1.7)
+      let head = Math.atan2(c.vx, c.vz)
+      if (wl > 0) {
+        // steer: the slide turns toward the way you push (so holding forward and turning the view
+        // carves it round); pushing against it brakes
+        let diff = Math.atan2(wx, wz) - head
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff))
+        if (Math.abs(diff) > 2.3) sp *= Math.exp(-dt * SLIDE_BRAKE)
+        else {
+          const turn = Math.max(-SLIDE_TURN * dt, Math.min(SLIDE_TURN * dt, diff))
+          head += turn
+          sp *= 1 - Math.abs(turn) * 0.12 // carving costs a little speed
+        }
+      }
+      c.vx = Math.sin(head) * sp; c.vz = Math.cos(head) * sp
       if (!crouchHeld && c.slideT < 0.45) c.slideT = 0
       if (Math.hypot(c.vx, c.vz) < CROUCH) c.slideT = 0
     } else {

@@ -56,7 +56,7 @@ move and closes as you aim.
 | WASD / arrows | Move (time flows as you move) |
 | Shift | Sprint |
 | Space | Jump; jump onto a glowing rail to grind it, and again to jump off |
-| C | Crouch; press while sprinting to slide |
+| C | Crouch; press while sprinting to slide. Steer a slide with the movement keys (or hold forward and turn the view); pull back to brake |
 | Mouse | Look |
 | Left click | Shoot, or punch when empty-handed |
 | Right click (hold) / Z | Aim (zoom); each press gives up to 2 s of bullet time |
