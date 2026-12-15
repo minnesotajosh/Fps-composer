@@ -57,11 +57,12 @@ export const TUTORIAL = {
   hints: [],
 }
 
-export const LEVELS = [
+// Level definitions, in the order they were made (the replay codec keeps that order). The
+// campaign plays them in ORDER below, with the star totals each one needs.
+const DEFS = [
   {
     id: 'l1',
     stars: [3500, 5500], // scores for 2 and 3 stars; clearing gives 1
-    need: 0, // stars needed in total to unlock
     name: 'First Second',
     blurb: 'Take the pistol. Bullet time is yours.',
     par: 14,
@@ -92,7 +93,6 @@ export const LEVELS = [
   {
     id: 'l2',
     stars: [5000, 8000], // scores for 2 and 3 stars; clearing gives 1
-    need: 2, // stars needed in total to unlock
     name: 'Crossfire',
     blurb: 'Their bullets kill each other. Stand in the middle.',
     par: 20,
@@ -124,7 +124,6 @@ export const LEVELS = [
   {
     id: 'l3',
     stars: [6000, 10000], // scores for 2 and 3 stars; clearing gives 1
-    need: 4, // stars needed in total to unlock
     name: 'Atrium',
     blurb: 'They come in waves. Keep the combo alive.',
     par: 30,
@@ -164,7 +163,6 @@ export const LEVELS = [
   {
     id: 'l4',
     stars: [6000, 9500], // scores for 2 and 3 stars; clearing gives 1
-    need: 6, // stars needed in total to unlock
     name: 'Sightlines',
     blurb: 'Snipers paint you before they fire. Read the lasers, slow time, move.',
     par: 32,
@@ -200,7 +198,6 @@ export const LEVELS = [
   {
     id: 'l5',
     stars: [9000, 14000], // scores for 2 and 3 stars; clearing gives 1
-    need: 9, // stars needed in total to unlock
     name: 'Last Stand',
     blurb: 'Fourteen of them from every side, two in the air. Rewind your mistakes.',
     par: 40,
@@ -246,7 +243,6 @@ export const LEVELS = [
     // a pillared hall
     id: 'l6',
     stars: [7000, 11000],
-    need: 11,
     name: 'Hangar Zero',
     blurb: 'A zigzag in, a toxic channel, a pillared hall. Rip and tear, politely.',
     par: 34,
@@ -293,7 +289,6 @@ export const LEVELS = [
     // a nod to the restroom firefight in a 64-era spy shooter: a row of stalls, a row of sinks
     id: 'l7',
     stars: [6000, 9500],
-    need: 13,
     name: 'Stalls',
     blurb: 'Someone is in every stall. Check under the doors.',
     par: 24,
@@ -328,7 +323,6 @@ export const LEVELS = [
     // played entirely on a rail loop: an on-rails shooter
     id: 'l8',
     stars: [8000, 12500],
-    need: 15,
     name: 'Express',
     blurb: 'You never touch the floor. Ride the loop, jump the cross-track.',
     par: 40,
@@ -380,7 +374,6 @@ export const LEVELS = [
     // a nod to capture-the-flag maps: two matching bases at either end of a long field
     id: 'l9',
     stars: [7000, 11000],
-    need: 18,
     name: 'Two Bases',
     blurb: 'Their base, your base, a long field between. Snipers on both ends.',
     par: 36,
@@ -435,7 +428,6 @@ export const LEVELS = [
     // a nod to the tight square yards of classic duel maps: a tower, containers, a ring rail
     id: 'l10',
     stars: [11000, 17000],
-    need: 21,
     name: 'Rust Yard',
     blurb: 'A tight yard, a tower, a ring rail round it. Everything at once.',
     par: 45,
@@ -481,7 +473,254 @@ export const LEVELS = [
     ],
     hints: ['The ring rail goes round the tower forever. Rewind as often as you need.'],
   },
+  {
+    // a nod to the long lane of a famous desert bomb-defusal map: double doors, a long sightline
+    id: 'l11',
+    stars: [7000, 11000],
+    name: 'Long Doors',
+    blurb: 'Through the double doors and down the long lane. Someone is always watching it.',
+    par: 34,
+    charges: 3,
+    size: [24, 44],
+    spawn: { x: -8, z: 19, yaw: 0 },
+    startWeapon: { type: 'pistol', ammo: 8 },
+    walls: [
+      ...room(24, 44),
+      deco(box(-2, 3, 0.8, 26, 3.2), 'wall'),
+      deco(box(-9.6, 6, 4.8, 0.8, 3.2), 'wall'),
+      deco(box(-3.6, 6, 3.2, 0.8, 3.2), 'wall'),
+      deco(box(8, 8, 8, 0.8, 3.2), 'wall'),
+      deco(box(6, 2, 2, 2, 1.2), 'crate'),
+      deco(box(3, -4, 1.4, 1.4, 2.2), 'crate'),
+      deco(box(-7, -14, 2, 2, 1.2), 'crate'),
+      deco(box(-4, -17, 1.4, 1.4, 2.2), 'crate'),
+      deco(box(5, -15, 2, 2, 1.2), 'crate'),
+      deco(box(9, -11, 3, 1.2, 1.0), 'table'),
+    ],
+    floors: [{ x0: -12, x1: 12, z0: -22, z1: 22, kind: 'sand' }],
+    rails: [rail(1, 12, 1, -8, 1.0)],
+    pickups: [
+      { type: 'rifle', x: -5, z: 18, y: 0.1 },
+      { type: 'shotgun', x: 6, z: 2, y: 1.3 },
+    ],
+    enemies: [
+      { type: 'sniper', x: -10, z: -19 },
+      { type: 'gunner', x: -6, z: -6 },
+      { type: 'gunner', x: 5, z: -8 },
+      { type: 'rusher', x: -6, z: -2, t: 2 },
+      { type: 'rusher', x: 8, z: 11, t: 4 },
+      { type: 'drone', x: 0, z: -14, t: 5 },
+      { type: 'sniper', x: 9, z: -19, t: 6 },
+      { type: 'shotgunner', x: -4, z: -12, t: 7 },
+      { type: 'gunner', x: -10, z: 2, t: 9 },
+      { type: 'drone', x: -8, z: 10, t: 11 },
+    ],
+    hints: ['The left lane runs the whole map behind the double doors. Snipers hold the far end: aim with {aim} to slow them down.'],
+  },
+  {
+    // a nod to a suburban two-house map: two houses face each other across a street
+    id: 'l12',
+    stars: [6000, 9500],
+    name: 'Cul-de-Sac',
+    blurb: 'Two houses, one street, a bus parked in the middle of it.',
+    par: 28,
+    charges: 3,
+    size: [28, 30],
+    spawn: { x: 0, z: 12.5, yaw: 0 },
+    startWeapon: { type: 'pistol', ammo: 8 },
+    walls: [
+      ...room(28, 30),
+      // your house
+      deco(box(-3.5, 9, 5, 0.3, 3.2), 'wall'),
+      deco(box(3.5, 9, 5, 0.3, 3.2), 'wall'),
+      deco(box(-6, 12, 0.3, 6, 3.2), 'wall'),
+      deco(box(6, 12, 0.3, 6, 3.2), 'wall'),
+      // theirs
+      deco(box(-3.5, -9, 5, 0.3, 3.2), 'wall'),
+      deco(box(3.5, -9, 5, 0.3, 3.2), 'wall'),
+      deco(box(-6, -12, 0.3, 6, 3.2), 'wall'),
+      deco(box(6, -12, 0.3, 6, 3.2), 'wall'),
+      // the street
+      deco(box(-2, 0, 8, 2.4, 2.6), 'metal'),
+      deco(box(7, 3, 2, 4, 1.2), 'metal'),
+      deco(box(-11, 4, 0.2, 8, 1.0), 'wall'),
+      deco(box(11, -4, 0.2, 8, 1.0), 'wall'),
+    ],
+    floors: [
+      { x0: -14, x1: 14, z0: -5, z1: 5, kind: 'road' },
+      { x0: -14, x1: 14, z0: 5, z1: 9, kind: 'grass' },
+      { x0: -14, x1: 14, z0: -9, z1: -5, kind: 'grass' },
+    ],
+    rails: [rail(-11, 8, -11, 0, 1.0), rail(11, 0, 11, -8, 1.0)],
+    pickups: [
+      { type: 'shotgun', x: -4, z: 12, y: 0.1 },
+      { type: 'rifle', x: 7, z: 3, y: 1.3 },
+    ],
+    enemies: [
+      { type: 'gunner', x: -4, z: -12 },
+      { type: 'gunner', x: 4, z: -12 },
+      { type: 'rusher', x: -10, z: -3, t: 1 },
+      { type: 'rusher', x: 10, z: 3, t: 2 },
+      { type: 'shotgunner', x: 0, z: -11, t: 3 },
+      { type: 'gunner', x: 4, z: -3 },
+      { type: 'drone', x: 0, z: -4, t: 5 },
+      { type: 'sniper', x: -12, z: -13, t: 6 },
+      { type: 'gunner', x: 12, z: -13, t: 8 },
+    ],
+    hints: ['The fences along the lawns are rails. The bus is cover from both sides.'],
+  },
+  {
+    // a nod to the castle maze of the 1992 shooter that started it all: rooms, doorways, corners
+    id: 'l13',
+    stars: [9000, 14000],
+    name: 'The Keep',
+    blurb: 'Nine stone rooms, a wide doorway in every wall. Clear them one corner at a time.',
+    par: 40,
+    charges: 4,
+    size: [30, 30],
+    spawn: { x: -10, z: 10, yaw: 0 },
+    startWeapon: { type: 'pistol', ammo: 8 },
+    walls: [
+      ...room(30, 30),
+      // two walls each way, broken by a wide doorway into every neighbouring room (the guards
+      // steer straight at you, so the openings are wide enough for them to find)
+      ...[-5, 5].flatMap((c) => [[-15, -13], [-7, -3], [3, 7], [13, 15]].flatMap(([a, b]) => [
+        deco(box(c, (a + b) / 2, 0.8, b - a, 3.2), 'wall'),
+        deco(box((a + b) / 2, c, b - a, 0.8, 3.2), 'wall'),
+      ])),
+      deco(box(-2, -2, 1.2, 1.2, 3.2), 'pillar'),
+      deco(box(2, 2, 1.2, 1.2, 3.2), 'pillar'),
+      deco(box(10, 12, 2, 2, 1.2), 'crate'),
+      deco(box(-12, -10, 3, 1.2, 1.0), 'table'),
+    ],
+    floors: [{ x0: -15, x1: 15, z0: -15, z1: 15, kind: 'tile' }],
+    rails: [rail(-3, 3.5, 3, 3.5, 1.0)],
+    pickups: [
+      { type: 'shotgun', x: 10, z: 12, y: 1.3 },
+      { type: 'rifle', x: 0, z: -12, y: 0.1 },
+    ],
+    enemies: [
+      { type: 'gunner', x: 0, z: 10 },
+      { type: 'shotgunner', x: 10, z: 8, t: 2 },
+      { type: 'rusher', x: -10, z: 0 },
+      { type: 'gunner', x: 3, z: -2 },
+      { type: 'drone', x: 0, z: 0, t: 4 },
+      { type: 'gunner', x: 10, z: 0 },
+      { type: 'shotgunner', x: -10, z: -10, t: 5 },
+      { type: 'sniper', x: 0, z: -13 },
+      { type: 'gunner', x: 10, z: -10 },
+      { type: 'rusher', x: 12, z: -12, t: 6 },
+      { type: 'rusher', x: -12, z: -2, t: 8 },
+      { type: 'gunner', x: 12, z: 12, t: 10 },
+    ],
+    hints: ['Every room has a doorway on each side. Stop time at a corner, look round it, then go.'],
+  },
+  {
+    // a skate park: rails everywhere and drones to juggle over them
+    id: 'l14',
+    stars: [10000, 15500],
+    name: 'Grind Park',
+    blurb: 'Rails on every edge, a high bar over the box, and drones overhead.',
+    par: 40,
+    charges: 3,
+    size: [32, 32],
+    spawn: { x: -10, z: 14, yaw: 0 },
+    startWeapon: { type: 'pistol', ammo: 8 },
+    walls: [
+      ...room(32, 32),
+      deco(box(0, 0, 4, 4, 0.6), 'metal'),
+      deco(box(-8, -6, 6, 1.2, 0.5), 'metal'),
+      deco(box(8, 6, 6, 1.2, 0.5), 'metal'),
+      deco(box(-12, 4, 2, 2, 1.2), 'crate'),
+      deco(box(14, -4, 2, 2, 1.2), 'crate'),
+    ],
+    floors: [{ x0: -6, x1: 6, z0: -6, z1: 6, kind: 'pad' }],
+    // an open square round the park whose corners chain, and a high bar across the middle
+    rails: [
+      rail(-12, 12, 12, 12, 1.0),
+      rail(12, 12, 12, -12, 1.0),
+      rail(12, -12, -12, -12, 1.0),
+      rail(-8, 0, 8, 0, 1.8),
+      rail(-14, -4, -14, 8, 1.4),
+    ],
+    pickups: [{ type: 'shotgun', x: -12, z: 4, y: 1.3 }],
+    enemies: [
+      { type: 'gunner', x: 6, z: -8 },
+      { type: 'gunner', x: -6, z: 8 },
+      { type: 'drone', x: 0, z: -4, t: 1 },
+      { type: 'rusher', x: 10, z: 8, t: 2 },
+      { type: 'drone', x: -8, z: -10, t: 4 },
+      { type: 'gunner', x: 13, z: -8, t: 5 },
+      { type: 'sniper', x: -14, z: -14, t: 6 },
+      { type: 'drone', x: 8, z: 2, t: 8 },
+      { type: 'rusher', x: -10, z: -2, t: 9 },
+      { type: 'gunner', x: 0, z: -14, t: 11 },
+      { type: 'drone', x: -4, z: 6, t: 13 },
+      { type: 'rusher', x: 8, z: -12, t: 14 },
+    ],
+    hints: ['The outer rails chain round three corners. Jump from the box to catch the high bar: kills on a rail score ×1.5.'],
+  },
+  {
+    // the finale: a core meltdown room, a nod to the last levels of many shooters
+    id: 'l15',
+    stars: [13000, 20000],
+    name: 'Reactor',
+    blurb: 'The core, four cooling towers, a catwalk ring. Everything comes for you.',
+    par: 50,
+    charges: 5,
+    size: [34, 34],
+    spawn: { x: 0, z: 14, yaw: 0 },
+    startWeapon: { type: 'pistol', ammo: 8 },
+    walls: [
+      ...room(34, 34, 6),
+      deco(box(0, 0, 6, 6, 5), 'metal'),
+      deco(box(-13, -13, 2.5, 2.5, 4), 'pillar'),
+      deco(box(13, -13, 2.5, 2.5, 4), 'pillar'),
+      deco(box(-13, 13, 2.5, 2.5, 4), 'pillar'),
+      deco(box(13, 13, 2.5, 2.5, 4), 'pillar'),
+      deco(box(-6, 10, 2, 2, 1.2), 'crate'),
+      deco(box(6, 10, 2, 2, 1.2), 'crate'),
+      deco(box(0, -12, 3, 1.2, 1.0), 'table'),
+    ],
+    floors: [{ x0: -6, x1: 6, z0: -6, z1: 6, kind: 'pool' }],
+    // the catwalk ring: a closed loop round the core
+    rails: [
+      rail(-9, 9, 9, 9, 1.5),
+      rail(9, 9, 9, -9, 1.5),
+      rail(9, -9, -9, -9, 1.5),
+      rail(-9, -9, -9, 9, 1.5),
+    ],
+    pickups: [
+      { type: 'shotgun', x: -6, z: 10, y: 1.3 },
+      { type: 'rifle', x: 0, z: -12, y: 1.1 },
+    ],
+    enemies: [
+      { type: 'gunner', x: -6, z: -12 },
+      { type: 'gunner', x: 6, z: -12 },
+      { type: 'sniper', x: -15, z: -15 },
+      { type: 'drone', x: 0, z: -10, t: 2 },
+      { type: 'drone', x: -12, z: 0, t: 4 },
+      { type: 'shotgunner', x: -12, z: 6, t: 5 },
+      { type: 'drone', x: 12, z: 0, t: 6 },
+      { type: 'shotgunner', x: 12, z: 6, t: 7 },
+      { type: 'sniper', x: 15, z: -15, t: 8 },
+      { type: 'rusher', x: -14, z: 10, t: 9 },
+      { type: 'rusher', x: 14, z: 10, t: 9 },
+      { type: 'gunner', x: 0, z: -15, t: 10 },
+      { type: 'gunner', x: -15, z: 0, t: 12 },
+      { type: 'gunner', x: 15, z: 0, t: 12 },
+      { type: 'drone', x: 0, z: 8, t: 14 },
+      { type: 'shotgunner', x: 3, z: -14, t: 15 },
+    ],
+    hints: ['The catwalk ring goes all the way round the core. Sixteen of them; rewind as often as you need.'],
+  },
 ]
+
+const ORDER = ['l1', 'l2', 'l7', 'l3', 'l12', 'l6', 'l4', 'l11', 'l8', 'l13', 'l9', 'l14', 'l5', 'l10', 'l15']
+const NEED = [0, 2, 4, 6, 8, 10, 12, 14, 17, 20, 23, 26, 29, 32, 36]
+export const LEVELS = ORDER.map((id, i) => Object.assign(DEFS.find((l) => l.id === id), { need: NEED[i] }))
+// every level in the order the replay codec numbers them
+export const CODEC_ORDER = [...DEFS.slice(0, 5), null, ...DEFS.slice(5)]
 
 // 0 = not cleared, 1 = cleared, 2 and 3 = score thresholds
 export function starsFor(level, score) {

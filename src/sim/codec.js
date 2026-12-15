@@ -3,9 +3,9 @@
 
 import { FIELDS, WEAPON_IDS } from './sim.js'
 import { qPos, dqPos, qYaw, dqYaw, qPitch, dqPitch } from './dmath.js'
-import { LEVELS, TUTORIAL } from './levels.js'
+import { CODEC_ORDER, TUTORIAL } from './levels.js'
 // codes store a level's index here, so new levels go after the tutorial and old codes keep working
-const ALL = [...LEVELS.slice(0, 5), TUTORIAL, ...LEVELS.slice(5)]
+const ALL = CODEC_ORDER.map((l) => l || TUTORIAL) // a fixed numbering, whatever order the campaign plays in
 
 const MAGIC = 'PX5' // older codes predate the current kick physics and no longer re-simulate
 

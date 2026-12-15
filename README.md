@@ -24,14 +24,19 @@ checklist that teaches every control and mechanic in turn.
 
 The game opens on a title screen over the first level. **Play** goes to level select. Each level
 awards up to three stars: one for clearing it, and two more for beating its two score marks. The
-stars you hold unlock the next levels (Crossfire needs 2, Atrium 4, Sightlines 6, Last Stand 9,
-Hangar Zero 11, Stalls 13, Express 15, Two Bases 18, Rust Yard 21).
+stars you hold unlock the next levels. There are fifteen, with the classic-map nods mixed in among
+the originals: First Second, Crossfire, Stalls, Atrium, Cul-de-Sac, Hangar Zero, Sightlines, Long
+Doors, Express, The Keep, Two Bases, Grind Park, Last Stand, Rust Yard and Reactor (the last needs
+36 stars).
 
-The second five levels nod to classic shooter maps with layouts of their own: **Hangar Zero** (a
-zigzag entry, a toxic channel and a pillared hall), **Stalls** (a washroom with someone in every
-stall), **Express** (you start on a rail loop above the floor and never need to touch it), **Two
-Bases** (a mirrored capture-the-flag map with a centre rail) and **Rust Yard** (a central tower in a
-ring of rails among containers).
+The nods use layouts of their own: **Hangar Zero** (a zigzag entry, a toxic channel and a pillared
+hall), **Stalls** (a washroom with someone in every stall), **Cul-de-Sac** (two houses facing each
+other across a street, a bus in the middle), **Long Doors** (double doors and a long sniper lane),
+**Express** (you start on a rail loop above the floor and never need to touch it), **The Keep**
+(nine stone rooms with doorways in every wall), **Two Bases** (a mirrored capture-the-flag map with
+a centre rail), **Grind Park** (a skate park of chained rails and drones), **Rust Yard** (a central
+tower in a ring of rails among containers) and **Reactor** (the finale: a core, cooling towers and a
+catwalk ring).
 **Esc** in a level opens the pause menu: resume, restart, settings, controls, level select or quit
 (the last three ask for a second press).
 
@@ -60,7 +65,8 @@ move and closes as you aim.
 | R | Reload (an empty magazine also reloads when you pull the trigger) |
 | E | Pick up / swap for a weapon on the floor |
 | Q | Stop / resume time |
-| While stopped: drag slider, A/D, Home/End | Move through time, from the level start up to where you stopped |
+| While stopped: drag slider, hold A/D, Home/End | Move through time, from the level start up to where you stopped. Holding A or D scrubs smoothly, slow at first and faster the longer you hold (Shift for more) |
+| While stopped: Restart button | Start the level again (click twice) |
 | While stopped: drag the view | Look around and aim |
 | Esc | Pause menu |
 

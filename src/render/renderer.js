@@ -308,7 +308,7 @@ export class Renderer {
       }
     }
     // painted floor areas: no collision, only colour
-    const FLOOR = { pool: [0x7fd6bd, 0.85], tile: [0xd5dbe2, 0.9], pad: [0x9fdfe1, 0.6], rust: [0xc99a78, 0.7] }
+    const FLOOR = { pool: [0x7fd6bd, 0.85], tile: [0xd5dbe2, 0.9], pad: [0x9fdfe1, 0.6], rust: [0xc99a78, 0.7], sand: [0xe8dcc0, 0.8], road: [0xa7acb3, 0.85], grass: [0xbcd6b0, 0.75] }
     for (const f of level.floors || []) {
       const [col, op] = FLOOR[f.kind] || FLOOR.tile
       const m = new THREE.Mesh(new THREE.PlaneGeometry(f.x1 - f.x0, f.z1 - f.z0).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: col, roughness: f.kind === 'pool' ? 0.25 : 0.85, transparent: op < 1, opacity: op, depthWrite: false }))

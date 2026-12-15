@@ -82,6 +82,41 @@
       "max": 200000
     },
     {
+      "key": "l11",
+      "order": "desc",
+      "label": "Long Doors",
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "key": "l12",
+      "order": "desc",
+      "label": "Cul-de-Sac",
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "key": "l13",
+      "order": "desc",
+      "label": "The Keep",
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "key": "l14",
+      "order": "desc",
+      "label": "Grind Park",
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "key": "l15",
+      "order": "desc",
+      "label": "Reactor",
+      "min": 0,
+      "max": 200000
+    },
+    {
       "key": "campaign",
       "order": "desc",
       "label": "Campaign total",

@@ -25,6 +25,10 @@ const SCOPE_BT = 2 // real seconds of bullet time per press of aim
 const WAKE_BT = 0.45 // real seconds of slow motion after leaving the director
 const DYING = 1.1 // real seconds of slow motion between a fatal hit and the director
 const STOPPING = 0.45 // most real seconds the world takes to wind down before it stops
+const SCRUB_V0 = 10 // ticks per second when a scrub key is first held
+const SCRUB_A = 40 // then it gathers speed
+const SCRUB_J = 150
+const SCRUB_MAX = 720 // twelve seconds of timeline per second
 const TS_K = 70 // time spring stiffness
 const TS_C = 10 // and damping: a little under critical, so it overshoots and settles
 const MAX_TICKS_PER_FRAME = 6
@@ -127,7 +131,7 @@ export class Play {
 
     // draw: while frozen, the world is shown at the slider's moment
     const shown = this.frozen ? this.dir.view : this.state
-    const alpha = this.frozen ? 1 : Math.min(1, this.accum / DT)
+    const alpha = this.frozen ? this.dir.alpha ?? 1 : Math.min(1, this.accum / DT)
     renderer.setGhosts(this.ghosts)
     renderer.sync(shown, alpha, { predict: this.frozen })
     const moving = Math.hypot(this.ctrl.vx, this.ctrl.vz) > 0.5 && this.mode === 'play'
@@ -412,33 +416,65 @@ export class Play {
     this.app.enterDirector()
   }
 
-  // Move the slider. The view jumps to that moment, seen from where you stood then.
-  setCursor(t) {
+  // Move the slider. The view goes to that moment, seen from where you stood then. The cursor
+  // may sit between ticks: the view blends the two, so scrubbing moves smoothly.
+  setCursor(tf, quiet = false) {
     const d = this.dir
     if (!d) return
-    t = Math.max(0, Math.min(d.stopTick, Math.round(t)))
-    if (t === d.cursor) return
-    d.cursor = t
-    d.view = t === d.stopTick ? this.state : this.session.stateAt(t)
-    if (t === d.stopTick && !d.dead) {
-      this.ctrl.x = d.stopX; this.ctrl.z = d.stopZ; this.ctrl.y = d.stopY; this.ctrl.yaw = d.stopYaw; this.ctrl.pitch = d.stopPitch
-    } else {
-      const p = d.view.actors.find((a) => a.kind === 'player')
-      if (p) { this.ctrl.x = p.x; this.ctrl.z = p.z; this.ctrl.y = p.y; this.ctrl.yaw = p.yaw; this.ctrl.pitch = p.pitch }
-      if (t === 0) { this.ctrl.yaw = this.level.spawn.yaw; this.ctrl.pitch = 0 }
+    tf = Math.max(0, Math.min(d.stopTick, tf))
+    const t = Math.ceil(tf - 1e-6)
+    const alpha = t > 0 ? 1 - (t - tf) : 1
+    const moved = t !== d.cursor
+    d.cf = tf
+    d.alpha = alpha
+    if (moved) {
+      d.cursor = t
+      d.view = t === d.stopTick ? this.state : this.session.stateAt(t)
+      this.app.renderer.shards.length = 0
+      if (!quiet) this.app.audio.tick()
     }
-    this.app.renderer.shards.length = 0
-    this.app.audio.tick()
+    if (t === d.stopTick && alpha === 1 && !d.dead) {
+      this.ctrl.x = d.stopX; this.ctrl.z = d.stopZ; this.ctrl.y = d.stopY; this.ctrl.yaw = d.stopYaw; this.ctrl.pitch = d.stopPitch
+      return
+    }
+    const p = d.view.actors.find((a) => a.kind === 'player')
+    if (p) {
+      const l = (a, b) => a + (b - a) * alpha
+      this.ctrl.x = l(p.px, p.x); this.ctrl.z = l(p.pz, p.z); this.ctrl.y = l(p.py, p.y)
+      // the view angle follows only when the tick changes, so you can look around mid-scrub
+      if (moved) { this.ctrl.yaw = p.yaw; this.ctrl.pitch = p.pitch }
+    }
+    if (t === 0 && moved) { this.ctrl.yaw = this.level.spawn.yaw; this.ctrl.pitch = 0 }
   }
 
   updateFrozen(dt) {
     const { input } = this.app
     const d = this.dir
-    const big = input.act('sprint') ? 60 : 6
-    if (input.actHit('left') || input.hit('ArrowLeft', 'Comma')) this.setCursor(d.cursor - big)
-    if (input.actHit('right') || input.hit('ArrowRight', 'Period')) this.setCursor(d.cursor + big)
-    if (input.hit('Home')) this.setCursor(0)
-    if (input.hit('End')) this.setCursor(d.stopTick)
+    // hold left/right to scrub: it starts slow and speeds up the longer you hold, and glides to
+    // a stop when you let go
+    const dirn = (input.act('right') || input.keys.has('Period') ? 1 : 0) - (input.act('left') || input.keys.has('Comma') ? 1 : 0)
+    if (dirn !== (d.holdDir || 0)) { d.holdDir = dirn; d.holdT = 0 }
+    let target = 0
+    if (dirn) {
+      d.holdT += dt
+      const h = d.holdT
+      target = dirn * Math.min(SCRUB_MAX, SCRUB_V0 + SCRUB_A * h + SCRUB_J * h * h) * (input.act('sprint') ? 3 : 1)
+    }
+    d.vel = d.vel || 0
+    d.vel += (target - d.vel) * (1 - Math.exp(-dt * (dirn ? 9 : 14)))
+    if (Math.abs(d.vel) < 0.5 && !dirn) d.vel = 0
+    if (d.vel) {
+      const from = d.cf ?? d.cursor
+      const to = Math.max(0, Math.min(d.stopTick, from + d.vel * dt))
+      if (to === from) d.vel = 0
+      else {
+        // a tick sound every quarter second of timeline crossed
+        if (Math.floor(to / 15) !== Math.floor(from / 15)) this.app.audio.tick()
+        this.setCursor(to, true)
+      }
+    }
+    if (input.hit('Home')) { d.vel = 0; this.setCursor(0) }
+    if (input.hit('End')) { d.vel = 0; this.setCursor(d.stopTick) }
   }
 
   // What resuming at the cursor would do: 'resume', 'rewind', or a reason it cannot.

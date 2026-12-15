@@ -208,10 +208,17 @@ class Director {
     })
     this.track.addEventListener('pointermove', (e) => { if (this.drag) toTick(e) })
     this.track.addEventListener('pointerup', () => { this.drag = false })
-    $('dirPlay').addEventListener('click', (e) => { e.currentTarget.blur(); if (!e.currentTarget.dataset.retry) this.app.resumeFromDirector() })
+    $('dirPlay').addEventListener('click', (e) => { e.currentTarget.blur(); this.app.resumeFromDirector() })
+    // restart asks for a second press
+    $('dirRestart').addEventListener('click', (e) => {
+      e.currentTarget.blur()
+      if (performance.now() < this.restartArm) { this.restartArm = 0; this.app.startLevel(this.app.play.level); return }
+      this.restartArm = performance.now() + 2500
+      this.app.audio.ui()
+    })
   }
   span(play) { return Math.max(1, play.dir.stopTick) }
-  show(play) { $('dirKeys').innerHTML = `<kbd>${esc(keyFor('stop'))}</kbd> resume · <kbd>${esc(keyFor('left'))}</kbd><kbd>${esc(keyFor('right'))}</kbd> step`; document.body.classList.add('directing'); this.el.classList.remove('hidden'); this.key = ''; this.flashT = 0; this.update(play) }
+  show(play) { $('dirKeys').innerHTML = `<kbd>${esc(keyFor('stop'))}</kbd> resume · <kbd>${esc(keyFor('left'))}</kbd><kbd>${esc(keyFor('right'))}</kbd> hold to scrub (${esc(keyFor('sprint'))} faster)`; document.body.classList.add('directing'); this.el.classList.remove('hidden'); this.key = ''; this.flashT = 0; this.restartArm = 0; this.update(play) }
   hide() { document.body.classList.remove('directing'); this.el.classList.add('hidden') }
   flash(msg) {
     this.flashT = performance.now() + 1800
@@ -223,11 +230,12 @@ class Director {
     const span = this.span(play)
     const pct = (t) => (100 * t / span).toFixed(3) + '%'
     const q = this.track
-    q.querySelector('.dir-fill').style.width = pct(d.cursor)
+    const cf = d.cf ?? d.cursor
+    q.querySelector('.dir-fill').style.width = pct(cf)
     const fut = q.querySelector('.dir-future')
-    fut.style.left = pct(d.cursor)
-    fut.style.width = pct(d.stopTick - d.cursor)
-    q.querySelector('.dir-handle').style.left = pct(d.cursor)
+    fut.style.left = pct(cf)
+    fut.style.width = pct(d.stopTick - cf)
+    q.querySelector('.dir-handle').style.left = pct(cf)
     const key = play.ghosts.length + ':' + d.stopTick + ':' + d.dead
     if (key !== this.key) {
       this.key = key
@@ -237,7 +245,7 @@ class Director {
       q.querySelector('.dir-marks').innerHTML = m
     }
     const back = d.stopTick - d.cursor
-    $('dirTime').textContent = `${(d.cursor / TPS).toFixed(2)}s / ${(d.stopTick / TPS).toFixed(2)}s`
+    $('dirTime').textContent = `${(cf / TPS).toFixed(2)}s / ${(d.stopTick / TPS).toFixed(2)}s`
     const plan = play.resumePlan()
     const ch = play.session.charges
     const bonus = ch > 0 ? ` · ${ch} before the rewind bonus is gone` : ''
@@ -253,6 +261,9 @@ class Director {
     const label = plan.rewind ? '◀ Rewind here' : '▶ Resume'
     if (btn.textContent !== label) btn.textContent = label
     btn.disabled = !plan.ok
+    const rb = $('dirRestart')
+    const rl = performance.now() < this.restartArm ? 'Restart?' : '↻ Restart'
+    if (rb.textContent !== rl) { rb.textContent = rl; rb.classList.toggle('armed', rl === 'Restart?') }
   }
 }
 

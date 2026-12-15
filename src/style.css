@@ -233,6 +233,8 @@ video.preview { width: 100%; margin-top: 10px; background: #000; }
 .dir-status.rewind { color: #8a3ffc; }
 .dir-row { display: flex; align-items: center; gap: 14px; }
 .dir-row .btn { white-space: nowrap; min-width: 112px; }
+#dirRestart { min-width: 104px; }
+#dirRestart.armed { color: var(--warn); border-color: var(--warn); }
 .dir-track { position: relative; flex: 1; height: 34px; cursor: pointer; touch-action: none; }
 .dir-track::before { content: ''; position: absolute; left: 0; right: 0; top: 15px; height: 4px; background: rgba(21, 23, 28, 0.1); }
 .dir-fill { position: absolute; left: 0; top: 15px; height: 4px; background: var(--ink); }

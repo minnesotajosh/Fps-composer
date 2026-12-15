@@ -54,7 +54,7 @@ class App {
 
     this.last = performance.now()
     this.menuAngle = 0
-    this.setMenuScene(LEVELS[4])
+    this.setMenuScene(levelById('l5'))
     // warm up shaders behind the boot screen
     this.renderer.render({}, true)
     this.ui.boot(1)
@@ -109,7 +109,7 @@ class App {
     this.ui.hud.hide()
     this.ui.hideReplay()
     for (const id of ['results', 'pause', 'lockPrompt', 'modal', 'menu', 'title']) show(id, false)
-    if (!this.menuScene || this.menuScene.level.tutorial) this.setMenuScene(LEVELS[4])
+    if (!this.menuScene || this.menuScene.level.tutorial) this.setMenuScene(levelById('l5'))
   }
   toTitle() {
     this.leaveGame()
