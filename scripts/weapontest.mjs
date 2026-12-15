@@ -2,7 +2,7 @@
 // the boomerang's return, multi-kills, and an enemy round still killing the player outright.
 import { TUTORIAL } from '../src/sim/levels.js'
 import { Session } from '../src/sim/session.js'
-import { ACT, WEAPONS, HEAD_MULT, ENEMY } from '../src/sim/sim.js'
+import { ACT, WEAPONS, HEAD_MULT, ENEMY, RISE_PAUSE } from '../src/sim/sim.js'
 
 let fail = 0
 const expect = (name, ok) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`); if (!ok) fail++ }
@@ -78,6 +78,22 @@ const mine = (evs, t) => evs.filter((e) => e.t === t && e.team !== 'e')
   for (let i = 0; i < 200; i++) { T.p.x += 0.03; T.tick() }
   const w2 = T.S.player.weapon
   expect('boomerang returns after hitting a wall while you move', w2 && !w2.out && !T.S.state.throws.length)
+}
+
+// an enemy that stands back up waits RISE_PAUSE ticks before it attacks or moves
+for (const type of ['gunner', 'rusher']) {
+  const T = setup(null, [{ type, x: 0, z: 17 }])
+  T.tick(0, 2)
+  const e = T.S.state.enemies[0]
+  e.down = 1 // about to stand up, a couple of metres from the player
+  const x0 = e.x, z0 = e.z
+  T.tick()
+  T.evs.length = 0
+  T.tick(0, RISE_PAUSE - 2)
+  const early = T.evs.some((v) => v.t === 'windup' || (v.t === 'shot' && v.team === 'e'))
+  const still = Math.hypot(e.x - x0, e.z - z0) < 0.01
+  for (let i = 0; i < 240 && !T.evs.some((v) => v.t === 'windup'); i++) T.tick()
+  expect(`a ${type} waits 2 s after getting up before attacking`, !early && still && !T.S.state.playerDead && T.evs.some((v) => v.t === 'windup'))
 }
 
 // the player has no health: one enemy round kills

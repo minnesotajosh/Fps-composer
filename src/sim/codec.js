@@ -7,7 +7,7 @@ import { CODEC_ORDER, TUTORIAL } from './levels.js'
 // codes store a level's index here, so new levels go after the tutorial and old codes keep working
 const ALL = CODEC_ORDER.map((l) => l || TUTORIAL) // a fixed numbering, whatever order the campaign plays in
 
-const MAGIC = 'PX7' // older codes predate enemy health, endless ammo and the new guns, and no longer re-simulate
+const MAGIC = 'PX8' // older codes predate enemy health, endless ammo and the new guns, and no longer re-simulate
 
 class W {
   constructor() { this.b = new Uint8Array(4096); this.n = 0 }
@@ -84,7 +84,7 @@ export async function encodeReplay({ levelId, tracks, endTick, score, chargesUse
 
 export async function decodeReplay(code) {
   code = code.trim().replace(/^.*[#?&]replay=/, '')
-  if (/^PX[1-6]\./.test(code)) throw new Error('This replay is from an older version of the game')
+  if (/^PX[1-7]\./.test(code)) throw new Error('This replay is from an older version of the game')
   if (!code.startsWith(MAGIC + '.')) throw new Error('Not a replay code')
   const raw = await pipe(unb64url(code.slice(MAGIC.length + 1)), new DecompressionStream('deflate-raw'))
   const r = new R(raw)

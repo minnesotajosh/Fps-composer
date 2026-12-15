@@ -29,7 +29,9 @@ export class Input {
       }
       if (e.target instanceof Element && e.target.matches('textarea, select, input[type=text]')) return
       if (this.inGame && CONSUMED.has(e.code)) e.preventDefault()
-      if (!e.repeat) { this.keys.add(e.code); this.pressed.add(e.code) }
+      // a repeat still says the key is down: it restores a hold that was dropped (by losing the
+      // pointer lock, say) without counting as a fresh press
+      if (!e.repeat) { this.keys.add(e.code); this.pressed.add(e.code) } else this.keys.add(e.code)
     }, true)
     addEventListener('keyup', (e) => {
       if (this.keys.has(e.code)) this.released.add(e.code)
@@ -80,7 +82,10 @@ export class Input {
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas
       this.mdx = this.mdy = 0
-      if (!this.locked) release()
+      // Keys held across the lock change stay held: the director opens by releasing the lock, and
+      // a scrub key already down must scrub at once. Mouse buttons may come up outside the
+      // window, so they are let go; blur still releases everything.
+      if (!this.locked) for (const k of [...this.keys]) if (k.startsWith('Mouse')) { this.keys.delete(k); this.released.add(k) }
       this.onLockChange && this.onLockChange(this.locked)
     })
     document.addEventListener('pointerlockerror', () => {

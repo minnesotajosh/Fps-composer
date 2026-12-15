@@ -23,6 +23,8 @@ export const WEAPONS = {
   // thrown, never loaded: it always flies back to the hand that threw it
   boomerang: { ammo: 1, reload: 1, cd: 12, boomerang: true, zoom: 0.2 },
 }
+// Ticks an enemy that has just stood back up waits before it moves or attacks (2 s).
+export const RISE_PAUSE = 120
 export const HEAD_MULT = 2.5
 // A gun as it is held or lies on the floor. out: a boomerang that is in the air.
 const gun = (type, ammo, rl = 0) => ({ type, ammo: ammo ?? WEAPONS[type].ammo, rl, out: false })
@@ -118,7 +120,7 @@ export function createState(level, seed = 1) {
       fx: -e.x, fz: -e.z, alive: true, active: false, spawnTick: Math.round((e.t || 0) * TPS),
       state: 'move', timer: 0, cd: 50 + Math.floor(rngNext(s) * 70), strafe: rngNext(s) < 0.5 ? -1 : 1, strafeT: 0,
       weapon: def.weapon ? { type: def.weapon, ammo: 999 } : null, ax: 0, ay: 0, az: -1, walk: 0, deadTick: -1,
-      air: false, vx: 0, vy: 0, vz: 0, airT: 0, juggle: 0, jcd: 0, down: 0, disarmed: false, lby: 0, hitCd: 0,
+      air: false, vx: 0, vy: 0, vz: 0, airT: 0, juggle: 0, jcd: 0, down: 0, rise: 0, disarmed: false, lby: 0, hitCd: 0,
       passive: !!e.passive, hp: def.hp, maxHp: def.hp,
     })
     const en = s.enemies[s.enemies.length - 1]
@@ -472,7 +474,12 @@ function stepEnemy(s, level, e, emit) {
   if (e.air) { stepAirborne(s, level, e, emit); return }
   if (e.fly) { stepDrone(s, level, e, emit, nearestTarget(s, e)); return }
   if (e.hitCd > 0) e.hitCd--
-  if (e.down > 0) { e.down--; return }
+  if (e.down > 0) {
+    e.down--
+    // standing back up: it gets its bearings for RISE_PAUSE ticks before it can attack again
+    if (e.down === 0) { e.rise = RISE_PAUSE; e.state = 'move' }
+    return
+  }
   const melee = e.type === 'rusher' || e.disarmed
   const def = melee ? ENEMY.rusher : ENEMY[e.type]
   const tgt = nearestTarget(s, e)
@@ -483,6 +490,7 @@ function stepEnemy(s, level, e, emit) {
   dx /= dist; dz /= dist
   e.fx = dx; e.fz = dz
   if (e.passive) return // training dummies only watch you
+  if (e.rise > 0) { e.rise--; return } // just got up: it turns to face you, but holds still and holds fire
   const ty = tgt.y + (tgt.low ? 0.8 : 1.3)
 
   if (melee) {

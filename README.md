@@ -163,8 +163,9 @@ Settings → Audio.
 - A kick sends an enemy on the ground mostly up rather than away, so you can follow it. Kick it again
   in the air and it goes where you look: up to pop it higher, level to drive it forward (into a wall
   for a slam), down to spike it.
-- Kicked enemies fly, then lie on the ground for a moment. An enemy in flight knocks over anyone it
-  hits.
+- Kicked enemies fly, then lie on the ground for a moment. Once back on their feet they turn to
+  face you but stand still for 2 s before they move or attack. An enemy in flight knocks over anyone
+  it hits.
 - End of level: a time bonus under par, +400 for each rewind of the level's allowance you did not
   use, +1000 for no rewinds, and a variety bonus of +500 for each kill type past three.
 - Each level has its own OpenGame leaderboard, plus a campaign total.
