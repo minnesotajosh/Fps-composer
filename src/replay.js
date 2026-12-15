@@ -111,6 +111,7 @@ export class ReplayView {
     const alpha = Math.min(1, this.accum / DT)
     const p = this.player
     const fp = (this.cam === 'fp' || (this.cam === 'director' && !this.shot)) && p
+    renderer.setGhosts(this.rep.ghosts || [], this.state.tick)
     renderer.sync(this.state, alpha, { showSelf: !fp })
     if (p) {
       const px = p.px + (p.x - p.px) * alpha, pz = p.pz + (p.z - p.pz) * alpha
@@ -187,7 +188,7 @@ export class ReplayView {
       g.fillText(`${this.rep.score.toLocaleString()} POINTS`, W / 2, H / 2 - 40)
       g.fillStyle = '#7df9ff'
       g.font = '500 20px system-ui, sans-serif'
-      g.fillText(`${this.level.name}  ·  ${(this.rep.endTick / TPS).toFixed(2)}s  ·  ${this.rep.tracks.length - 1} echo${this.rep.tracks.length === 2 ? '' : 'es'}`, W / 2, H / 2 + 14)
+      g.fillText(`${this.level.name}  ·  ${(this.rep.endTick / TPS).toFixed(2)}s  ·  ${this.rep.chargesUsed} rewind${this.rep.chargesUsed === 1 ? '' : 's'}`, W / 2, H / 2 + 14)
     }
     g.restore()
   }

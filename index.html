@@ -40,7 +40,7 @@
     </div>
     <div class="hud-bc"><canvas id="timeline" width="640" height="36"></canvas></div>
     <div class="hud-bl" id="keys">
-      <span><kbd>Q</kbd> freeze</span><span><kbd>R</kbd> hold rewind</span><span><kbd>F</kbd> fast-forward</span>
+      <span><kbd>Q</kbd> stop / resume time</span>
     </div>
   </div>
 
@@ -48,6 +48,15 @@
   <div id="results" class="screen"></div>
   <div id="pause" class="screen"></div>
   <div id="lockPrompt" class="screen"></div>
+  <div id="director" class="hidden">
+    <div class="dir-top"><span class="dir-title">TIME STOPPED</span><span id="dirStatus" class="dir-status"></span></div>
+    <div class="dir-row">
+      <button id="dirPlay" class="btn primary">▶ Resume</button>
+      <div id="dirTrack" class="dir-track"><div class="dir-fill"></div><div class="dir-future"></div><div class="dir-marks"></div><div class="dir-handle"></div></div>
+      <span id="dirTime" class="dir-time"></span>
+    </div>
+    <div class="dir-help">Drag the slider to move through time · drag the view to look and aim · <kbd>Q</kbd> resume · <kbd>A</kbd><kbd>D</kbd> step</div>
+  </div>
   <div id="replayUi" class="hidden"></div>
   <div id="modal" class="screen"></div>
 

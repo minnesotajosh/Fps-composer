@@ -119,6 +119,11 @@ export class Renderer {
     }
     this.echoMat = new THREE.MeshBasicMaterial({ color: 0x55e6ff, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false })
     this.echoHead = new THREE.MeshBasicMaterial({ color: 0xaaf6ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false })
+    this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false })
+    this.ghostHead = new THREE.MeshBasicMaterial({ color: 0xe6f8ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })
+    this.ghostGroup = new THREE.Group()
+    this.scene.add(this.ghostGroup)
+    this.ghostKey = ''
     this.selfMat = new THREE.MeshStandardMaterial({ color: 0xe8ecff, emissive: 0x5fd8ff, emissiveIntensity: 0.25, roughness: 0.5, flatShading: true })
     this.selfHead = new THREE.MeshStandardMaterial({ color: 0x7df9ff, emissive: 0x7df9ff, emissiveIntensity: 1.2, flatShading: true })
 
@@ -235,6 +240,7 @@ export class Renderer {
       this.levelGroup.traverse((o) => { if (o.geometry) o.geometry.dispose() })
     }
     this.clearDynamic()
+    this.setGhosts([])
     this.level = level
     const g = (this.levelGroup = new THREE.Group())
     const [w, d] = level.size
@@ -299,6 +305,27 @@ export class Renderer {
       g.add(m)
     }
     this.scene.add(g)
+  }
+
+  // Still, see-through copies of the player at each moment time was stopped.
+  setGhosts(list, uptoTick = Infinity) {
+    const shown = list.filter((g) => g.tick <= uptoTick)
+    const key = shown.map((g) => g.tick + ':' + g.x).join('|')
+    if (key === this.ghostKey) return
+    this.ghostKey = key
+    for (const o of [...this.ghostGroup.children]) this.ghostGroup.remove(o)
+    for (const g of shown) {
+      const o = makeHumanoid(this.ghostMat, this.ghostHead, null, null)
+      this.setHeldGun(o, g.w || null, this.ghostMat)
+      o.root.position.set(g.x, 0, g.z)
+      o.root.rotation.y = g.yaw + Math.PI
+      o.armR.rotation.x = g.w ? -Math.PI / 2 - g.pitch : -0.2
+      o.armL.rotation.x = g.w ? -1.2 : 0.2
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.42, 24).rotateX(-Math.PI / 2), this.ringMat)
+      ring.position.y = 0.02
+      o.root.add(ring)
+      this.ghostGroup.add(o.root)
+    }
   }
 
   clearDynamic() {
@@ -661,6 +688,9 @@ export class Renderer {
     u.uHit.value = this.fx.hit
     u.uFlash.value = this.fx.flash
     this.sky.position.copy(this.camera.position)
+    // a ghost standing where the camera is would fill the screen from the inside
+    const cp = this.camera.position
+    for (const o of this.ghostGroup.children) o.visible = Math.hypot(o.position.x - cp.x, o.position.z - cp.z) > 0.9
     r.setRenderTarget(this.rt)
     r.clear()
     r.render(this.scene, this.camera)

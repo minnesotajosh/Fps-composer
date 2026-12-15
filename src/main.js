@@ -37,6 +37,13 @@ class App {
       (m) => this.audio.setHostMuted(m),
     )
 
+    // resuming from the director slider needs pointer lock, which needs a key or click gesture
+    addEventListener('keydown', (e) => {
+      if (this.state === 'play' && !this.paused && this.play && this.play.frozen && !e.repeat && ['KeyQ', 'Space', 'Enter'].includes(e.code)) {
+        e.preventDefault()
+        this.resumeFromDirector()
+      }
+    })
     const unlockAudio = () => this.audio.unlock()
     addEventListener('pointerdown', unlockAudio, true)
     addEventListener('keydown', unlockAudio, true)
@@ -84,6 +91,8 @@ class App {
 
   // ---------------- flow ----------------
   toMenu() {
+    this.input.dragLook = false
+    this.ui.director.hide()
     this.state = 'menu'
     this.play = null
     this.replay = null
@@ -101,6 +110,8 @@ class App {
 
   startLevel(level) {
     for (const id of ['menu', 'results', 'pause', 'modal']) show(id, false)
+    this.input.dragLook = false
+    this.ui.director.hide()
     this.ui.hideReplay()
     this.replay = null
     this.paused = false
@@ -120,6 +131,7 @@ class App {
 
   onLock(locked, err) {
     if (this.state !== 'play') return
+    if (!locked && this.play && this.play.frozen) return
     if (locked) {
       this.ui.lockPrompt(false)
       if (this.paused) this.closePause(true)
@@ -145,14 +157,36 @@ class App {
     this.paused = false
     this.input.allowTab = false
     this.last = performance.now()
+    if (this.play && this.play.frozen) return
     if (!fromLock) {
       this.requestLock()
       if (!this.input.locked) this.ui.lockPrompt(true, 'Click to resume')
     }
   }
 
-  async finishLevel(level, session, res) {
+  enterDirector() {
+    this.input.dragLook = true
+    this.input.unlock()
+    this.ui.lockPrompt(false)
+    this.ui.director.show(this.play)
+  }
+
+  resumeFromDirector() {
+    if (!this.play || !this.play.frozen) return
+    if (!this.play.resume()) return
+    this.input.pressed.clear()
+    this.input.dragLook = false
+    this.input.dragging = false
+    this.requestLock()
+    setTimeout(() => {
+      if (this.state === 'play' && this.play && this.play.mode === 'play' && !this.input.locked && !this.paused) this.ui.lockPrompt(true, 'Click to resume')
+    }, 400)
+  }
+
+  async finishLevel(level, session, res, ghosts = []) {
     this.state = 'results'
+    this.input.dragLook = false
+    this.ui.director.hide()
     this.input.unlock()
     this.input.allowTab = true
     this.ui.hud.hide()
@@ -161,11 +195,11 @@ class App {
     const newBest = !prev || res.total > prev.score
     const rep = {
       level, tracks: session.ctx.tracks.map((t) => ({ ...t, data: t.data.slice(0, Math.max(1, t.len) * 5) })),
-      endTick: s.tick, score: res.total, chargesUsed: session.chargesUsed, name: platform.handle || '',
+      endTick: s.tick, score: res.total, chargesUsed: session.chargesUsed, name: platform.handle || '', ghosts: ghosts.filter((g) => g.tick <= s.tick),
     }
     this.lastRun = rep
     this.lastInfo = {
-      kinds: { ...s.score.kinds }, kills: s.score.kills, maxCombo: s.score.maxCombo, echoes: session.ctx.tracks.length - 1,
+      kinds: { ...s.score.kinds }, kills: s.score.kills, maxCombo: s.score.maxCombo, rewinds: session.chargesUsed, ghosts: ghosts.length,
       newBest, best: newBest ? res.total : prev.score, code: '', status: '',
     }
     this.lastResult = { level, res }
@@ -179,7 +213,7 @@ class App {
     platform.track('level_clear', { level: level.id, score: res.total, duration_ms: Math.round(res.secs * 1000) })
 
     let code = ''
-    try { code = await encodeReplay({ levelId: level.id, tracks: rep.tracks, endTick: rep.endTick, score: res.total, chargesUsed: rep.chargesUsed, name: rep.name }) } catch (e) { code = '' }
+    try { code = await encodeReplay({ levelId: level.id, tracks: rep.tracks, endTick: rep.endTick, score: res.total, chargesUsed: rep.chargesUsed, name: rep.name, ghosts: rep.ghosts }) } catch (e) { code = '' }
     this.lastInfo.code = code || 'Replay codes are not supported in this browser.'
     if (this.state === 'results') this.ui.setCode(this.lastInfo.code)
 
@@ -189,7 +223,7 @@ class App {
       writeSave(this.save)
     }
     if (LEVELS.every((l) => this.save.best[l.id])) this.unlock('campaign')
-    const meta = { level: level.id, duration_ms: Math.round(res.secs * 1000), combo: s.score.maxCombo, label: `${this.lastInfo.echoes} echoes` }
+    const meta = { level: level.id, duration_ms: Math.round(res.secs * 1000), combo: s.score.maxCombo, label: `${session.chargesUsed} rewinds` }
     const sub = await platform.submit(level.id, res.total, meta)
     const total = LEVELS.reduce((a, l) => a + (this.save.best[l.id] ? this.save.best[l.id].score : 0), 0)
     platform.submit('campaign', total, { label: `${Object.keys(this.save.best).length}/5 levels` })
@@ -201,6 +235,14 @@ class App {
   }
 
   // ---------------- replays ----------------
+  saveReplayFile() {
+    const code = this.lastInfo && this.lastInfo.code
+    if (!code || !code.startsWith('PX1.')) { this.ui.status('The replay is still encoding.'); return }
+    const r = this.lastRun
+    this.ui.download(new Blob([code + '\n'], { type: 'text/plain' }), `paradox-shift-${r.level.id}-${r.score}.pxr`)
+    this.ui.status(`Saved a ${(code.length / 1024).toFixed(1)} KB replay file.`)
+  }
+
   watchLast() { if (this.lastRun) this.startReplay(this.lastRun, false, 'results') }
   recordLast() {
     if (!this.lastRun) return
@@ -279,7 +321,7 @@ class App {
     dt = Math.min(dt, 1 / 20)
     try {
       if (this.state === 'play') {
-        if (!this.paused && !this.hostPaused && this.input.locked) this.play.update(dt)
+        if (!this.paused && !this.hostPaused && (this.input.locked || this.play.frozen)) this.play.update(dt)
       } else if (this.state === 'replay') {
         if (!this.hostPaused || this.recorder) this.replay.update(dt)
         if (this.recorder && this.replay) this.recorder.frame((g, W, H) => this.replay.drawOverlay(g, W, H))

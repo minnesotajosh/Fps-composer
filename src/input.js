@@ -20,7 +20,7 @@ export class Input {
     this.allowTab = false
 
     addEventListener('keydown', (e) => {
-      if (isControl(e.target) && e.target.matches('input, textarea, select')) return
+      if (e.target instanceof Element && e.target.matches('textarea, select, input[type=text]')) return
       if (e.key === 'Tab' && this.allowTab) return
       if (CONSUMED.has(e.code)) e.preventDefault()
       if (!e.repeat) { this.keys.add(e.code); this.pressed.add(e.code) }
@@ -38,23 +38,32 @@ export class Input {
     document.addEventListener('visibilitychange', () => { if (document.hidden) release() })
     addEventListener('wheel', (e) => { if (this.locked) e.preventDefault() }, { passive: false })
 
+    this.dragging = false
     document.addEventListener('mousemove', (e) => {
-      if (!this.locked) return
+      if (!this.locked && !this.dragging) return
       // ignore the occasional huge spike some browsers emit on lock
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return
       this.mdx += e.movementX
       this.mdy += e.movementY
     })
     canvas.addEventListener('mousedown', (e) => {
-      if (!this.locked) return
+      if (!this.locked) {
+        // with the cursor free (time stopped), dragging on the view looks around
+        if (this.dragLook) { this.dragging = true; canvas.style.cursor = 'grabbing'; e.preventDefault() }
+        return
+      }
       e.preventDefault()
       this.buttons |= 1 << e.button
       this.clicks.push(e.button)
     })
-    addEventListener('mouseup', (e) => { this.buttons &= ~(1 << e.button) })
+    addEventListener('mouseup', (e) => {
+      this.buttons &= ~(1 << e.button)
+      if (this.dragging) { this.dragging = false; canvas.style.cursor = '' }
+    })
     canvas.addEventListener('contextmenu', (e) => e.preventDefault())
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas
+      this.mdx = this.mdy = 0
       if (!this.locked) release()
       this.onLockChange && this.onLockChange(this.locked)
     })

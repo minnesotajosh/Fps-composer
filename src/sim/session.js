@@ -1,6 +1,6 @@
 // A run through one level: the live world plus its timeline.
-// Track 0 is the player. Each rewind turns the abandoned stretch of the player's track
-// into an echo track that replays itself in every later version of the timeline.
+// Track 0 is the player. A rewind can optionally turn the abandoned stretch of the player's
+// track into an echo track that replays itself (the sim and replay codec still support them).
 
 import { createState, cloneState, step, FIELDS } from './sim.js'
 import { qPos, qYaw, qPitch } from './dmath.js'
@@ -56,13 +56,13 @@ export class Session {
     return s
   }
 
-  // Jump back to tick t. The stretch [t, now) becomes an echo if it is long enough.
-  rewindTo(t) {
+  // Jump back to tick t. With makeEcho, the stretch [t, now) becomes an echo.
+  rewindTo(t, makeEcho = false) {
     const from = this.state.tick
     const s = this.stateAt(t)
     const tr = this.ctx.tracks[0]
     let echo = false
-    if (from - t >= 20) {
+    if (makeEcho && from - t >= 20) {
       const me = s.actors.find((a) => a.kind === 'player')
       const et = newTrack(t, me && me.weapon, 'echo')
       const n = Math.min(from, tr.len) - t

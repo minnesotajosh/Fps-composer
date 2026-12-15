@@ -2,7 +2,7 @@
   "$schema": "https://opengame.io/schema/opengame.json",
   "title": "Paradox Shift",
   "tagline": "auto",
-  "description": "A time-travel FPS: pause, rewind and fast-forward a deadly firefight, leave echoes of your past self behind, and chase the perfect run.",
+  "description": "A time-travel FPS: time moves only when you move. Stop it, scrub it back and forth like a film, leave ghosts of yourself, and share the perfect run.",
   "genre": "auto",
   "kind": "game",
   "build": {
@@ -42,7 +42,7 @@
     {
       "key": "l5",
       "order": "desc",
-      "label": "Echo Chamber",
+      "label": "Last Stand",
       "min": 0,
       "max": 200000
     },
@@ -61,9 +61,9 @@
       "description": "Clear your first level."
     },
     {
-      "id": "echo_kill",
-      "title": "Two of me",
-      "description": "Let one of your echoes score a kill."
+      "id": "ghosts",
+      "title": "Ghost town",
+      "description": "Leave five ghosts in one level."
     },
     {
       "id": "purist",

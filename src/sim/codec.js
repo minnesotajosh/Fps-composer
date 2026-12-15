@@ -2,6 +2,7 @@
 // A replay re-simulates exactly, so its score is reproduced, not trusted.
 
 import { FIELDS, WEAPON_IDS } from './sim.js'
+import { qPos, dqPos, qYaw, dqYaw, qPitch, dqPitch } from './dmath.js'
 import { LEVELS } from './levels.js'
 
 const MAGIC = 'PX1'
@@ -39,7 +40,7 @@ function unb64url(str) {
   return b
 }
 
-export async function encodeReplay({ levelId, tracks, endTick, score, chargesUsed, name }) {
+export async function encodeReplay({ levelId, tracks, endTick, score, chargesUsed, name, ghosts = [] }) {
   const w = new W()
   w.uv(LEVELS.findIndex((l) => l.id === levelId))
   w.uv(endTick)
@@ -66,6 +67,13 @@ export async function encodeReplay({ levelId, tracks, endTick, score, chargesUse
         prev = v
       }
     }
+  }
+  // ghosts: still copies of the player where time was stopped (optional section)
+  const gs = ghosts.slice(0, 32)
+  w.uv(gs.length)
+  for (const g of gs) {
+    w.uv(g.tick); w.sv(qPos(g.x)); w.sv(qPos(g.z)); w.uv(qYaw(g.yaw)); w.sv(qPitch(g.pitch))
+    w.uv(g.w ? WEAPON_IDS.indexOf(g.w) + 1 : 0)
   }
   const z = await pipe(w.out(), new CompressionStream('deflate-raw'))
   return `${MAGIC}.${b64url(z)}`
@@ -101,5 +109,13 @@ export async function decodeReplay(code) {
     }
     tracks.push({ spawnTick, len, data, weapon: wid ? { type: WEAPON_IDS[wid - 1], ammo } : null, kind: k === 0 ? 'player' : 'echo' })
   }
-  return { level, endTick, score, chargesUsed, name, tracks }
+  const ghosts = []
+  if (r.i < raw.length) {
+    const ng = Math.min(32, r.uv())
+    for (let k = 0; k < ng; k++) {
+      const tick = r.uv(), x = dqPos(r.sv()), z = dqPos(r.sv()), yaw = dqYaw(r.uv()), pitch = dqPitch(r.sv()), wi = r.uv()
+      ghosts.push({ tick, x, z, yaw, pitch, w: wi ? WEAPON_IDS[wi - 1] : null })
+    }
+  }
+  return { level, endTick, score, chargesUsed, name, tracks, ghosts }
 }

@@ -21,7 +21,7 @@ function bot(level, rewindPlan) {
     }
     if (rewindPlan.includes(s.tick) && S.charges > 0 && !S._done?.[s.tick]) {
       S._done = { ...(S._done || {}), [s.tick]: 1 }
-      S.rewindTo(s.tick - 60); rewinds++
+      S.rewindTo(s.tick - 60, true); rewinds++
       const me = S.player; x = me.x; z = me.z
       continue
     }
@@ -49,11 +49,12 @@ for (const level of LEVELS) {
   const { S, rewinds } = bot(level, [200, 500])
   const s = S.state
   const fs = s.cleared ? finalScore(level, s, S.chargesUsed) : null
-  const code = await encodeReplay({ levelId: level.id, tracks: S.ctx.tracks, endTick: s.tick, score: fs ? fs.total : 0, chargesUsed: S.chargesUsed, name: 'bot' })
+  const code = await encodeReplay({ levelId: level.id, tracks: S.ctx.tracks, endTick: s.tick, score: fs ? fs.total : 0, chargesUsed: S.chargesUsed, name: 'bot', ghosts: [{ tick: 30, x: 1.5, z: -2.25, yaw: 1, pitch: -0.1, w: 'pistol' }] })
   const r = await decodeReplay(code)
   const ctx = { level: r.level, tracks: r.tracks }
   const rs = createState(r.level)
   while (rs.tick < r.endTick) step(rs, ctx, null)
+  if (r.ghosts.length !== 1 || r.ghosts[0].tick !== 30 || r.ghosts[0].w !== 'pistol') { console.error('ghost roundtrip failed'); fail++ }
   const same = JSON.stringify(rs.score) === JSON.stringify(s.score) && rs.cleared === s.cleared && rs.playerDead === s.playerDead
   if (!same) fail++
   console.log(`${level.id} ${level.name.padEnd(14)} ticks=${s.tick} cleared=${s.cleared} dead=${s.playerDead} kills=${s.score.kills}/${s.enemies.length} combat=${s.score.total} final=${fs ? fs.total : '-'} echoes=${S.ctx.tracks.length - 1} rewinds=${rewinds} code=${code.length}B replayMatch=${same}`)

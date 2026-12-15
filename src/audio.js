@@ -183,6 +183,16 @@ export class Audio {
     this.rw = null
     this.tone({ f0: 1400, f1: 200, type: 'sine', peak: 0.2, dec: 0.25 })
   }
+  tick() {
+    const now = this.ctx ? this.ctx.currentTime : 0
+    if (now - (this.lastTick || 0) < 0.03) return
+    this.lastTick = now
+    this.tone({ f0: 2600, f1: 2400, type: 'square', peak: 0.025, dec: 0.015 })
+  }
+  rewindJump() {
+    this.tone({ f0: 1600, f1: 180, type: 'sawtooth', peak: 0.12, dec: 0.35 })
+    this.noiseHit({ freq: 1800, q: 2, peak: 0.25, dec: 0.3, rate: 0.6 })
+  }
   ffStart() { this.tone({ f0: 200, f1: 800, type: 'sawtooth', peak: 0.05, dec: 0.2 }) }
   death() { this.tone({ f0: 300, f1: 30, type: 'sawtooth', peak: 0.4, dec: 1.2 }); this.noiseHit({ freq: 500, type: 'lowpass', peak: 0.6, dec: 1.0 }) }
   echo() { this.tone({ f0: 660, f1: 1320, type: 'sine', peak: 0.15, dec: 0.35 }); this.tone({ f0: 990, f1: 1980, type: 'sine', peak: 0.08, dec: 0.4, delay: 0.08 }) }

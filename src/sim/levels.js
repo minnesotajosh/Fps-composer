@@ -40,9 +40,9 @@ export const LEVELS = [
     ],
     hints: [
       'Move to make time flow. Stand still and the world almost stops.',
-      'Q freezes time completely. Look around, plan, then move.',
+      'Press Q to stop time. Drag the view to look around, then press Q to resume.',
       'Click to shoot. Empty-handed, click to punch. Right-click throws your gun.',
-      'Hold R to rewind. Your old self keeps going as an echo.',
+      'While stopped, drag the slider back to rewind. Every stop leaves a ghost of you.',
     ],
   },
   {
@@ -139,12 +139,12 @@ export const LEVELS = [
       { type: 'rusher', x: -13, z: 4, t: 3 },
       { type: 'shotgunner', x: 0, z: -15, t: 9 },
     ],
-    hints: ['A red line is a shot about to happen. Its colour brightens as it is about to fire.'],
+    hints: ['A red line is a shot about to happen. It brightens just before it fires. Stop time and read them.'],
   },
   {
     id: 'l5',
-    name: 'Echo Chamber',
-    blurb: 'Too many for one of you. Rewind and fight beside yourself.',
+    name: 'Last Stand',
+    blurb: 'Twelve of them from every side. Stop often; rewind your mistakes.',
     par: 40,
     charges: 5,
     size: [28, 28],
@@ -178,7 +178,7 @@ export const LEVELS = [
       { type: 'gunner', x: 0, z: -13, t: 13 },
       { type: 'gunner', x: 0, z: 13, t: 13 },
     ],
-    hints: ['Five charges here. Every rewind leaves an echo that fights for you.'],
+    hints: ['Five rewinds here. Stop time, scrub back, try the moment again.'],
   },
 ]
 

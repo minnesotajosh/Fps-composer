@@ -89,11 +89,12 @@ class Hud {
     for (let i = 0; i < lv.charges; i++) ch += `<i class="${i < sess.charges ? '' : 'used'}"></i>`
     this.set('charges', ch)
     let ts = '', cls = 'tstate'
-    if (play.mode === 'pause') { ts = '❚❚  FROZEN'; cls += ' frozen' }
-    else if (play.mode === 'rewind') { ts = '◀◀  REWIND'; cls += ' rewind' }
-    else if (play.mode === 'dead') ts = '✕'
+    if (play.mode === 'frozen') {
+      const back = play.dir.stopTick - play.dir.cursor
+      if (back > 0) { ts = `◀◀  ${(back / TPS).toFixed(2)}s BACK`; cls += ' rewind' }
+      else { ts = play.dir.dead ? '✕  DEAD' : '❚❚  STOPPED'; cls += ' frozen' }
+    }
     else if (play.mode === 'cleared') ts = 'CLEARED'
-    else if (play.ffHeld) { ts = '▶▶  FAST-FORWARD'; cls += ' ff' }
     else ts = `▶  ${play.ts.toFixed(2)}×`
     const t = $('timeState')
     if (t.className !== cls) t.className = cls
@@ -125,7 +126,8 @@ class Hud {
     const W = c.canvas.width, H = c.canvas.height
     c.clearRect(0, 0, W, H)
     const sess = play.session
-    const now = play.mode === 'rewind' ? play.rewind.origin : sess.state.tick
+    if (play.mode === 'frozen') { c.clearRect(0, 0, W, H); return }
+    const now = sess.state.tick
     const span = Math.max(play.level.par * TPS * 1.15, sess.maxTick + 60, now + 60)
     const x = (t) => (t / span) * W
     c.fillStyle = 'rgba(255,255,255,0.08)'
@@ -134,17 +136,9 @@ class Hud {
     c.fillRect(x(play.level.par * TPS) - 1, 16, 2, 18)
     c.fillStyle = '#7df9ff'
     c.fillRect(0, 22, x(s.tick), 6)
-    if (play.mode === 'rewind') {
-      c.fillStyle = 'rgba(255,122,224,0.45)'
-      c.fillRect(x(s.tick), 22, x(now - s.tick), 6)
-    }
-    const tracks = sess.ctx.tracks
-    let row = 0
-    for (let i = 1; i < tracks.length; i++) {
-      const tr = tracks[i]
-      c.fillStyle = 'rgba(85,230,255,0.75)'
-      c.fillRect(x(tr.spawnTick), 14 - (row % 3) * 5, Math.max(2, x(tr.len)), 3)
-      row++
+    for (const g of play.ghosts) {
+      c.fillStyle = 'rgba(191,233,255,0.85)'
+      c.fillRect(x(g.tick) - 2, 15, 4, 4)
     }
     c.fillStyle = '#fff'
     c.fillRect(x(s.tick) - 1.5, 12, 3, 22)
@@ -154,10 +148,84 @@ class Hud {
   }
 }
 
+class Director {
+  constructor(app) {
+    this.app = app
+    this.el = $('director')
+    this.track = $('dirTrack')
+    this.key = ''
+    this.flashT = 0
+    const toTick = (e) => {
+      const play = this.app.play
+      if (!play || !play.dir) return
+      const r = this.track.getBoundingClientRect()
+      const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))
+      play.setCursor(f * this.span(play))
+    }
+    this.track.addEventListener('pointerdown', (e) => {
+      if (e.target.dataset.tick) { this.app.play.setCursor(+e.target.dataset.tick); return }
+      this.drag = true
+      this.track.setPointerCapture(e.pointerId)
+      toTick(e)
+    })
+    this.track.addEventListener('pointermove', (e) => { if (this.drag) toTick(e) })
+    this.track.addEventListener('pointerup', () => { this.drag = false })
+    $('dirPlay').addEventListener('click', (e) => { e.currentTarget.blur(); if (!e.currentTarget.dataset.retry) this.app.resumeFromDirector() })
+  }
+  span(play) { return Math.max(1, play.dir.stopTick) }
+  show(play) { document.body.classList.add('directing'); this.el.classList.remove('hidden'); this.key = ''; this.flashT = 0; this.update(play) }
+  hide() { document.body.classList.remove('directing'); this.el.classList.add('hidden') }
+  flash(msg) {
+    this.flashT = performance.now() + 1800
+    this.flashMsg = msg
+    this.app.audio.dry()
+  }
+  update(play) {
+    const d = play.dir
+    const span = this.span(play)
+    const pct = (t) => (100 * t / span).toFixed(3) + '%'
+    const q = this.track
+    q.querySelector('.dir-fill').style.width = pct(d.cursor)
+    const fut = q.querySelector('.dir-future')
+    fut.style.left = pct(d.cursor)
+    fut.style.width = pct(d.stopTick - d.cursor)
+    q.querySelector('.dir-handle').style.left = pct(d.cursor)
+    const key = play.ghosts.length + ':' + d.stopTick + ':' + d.dead
+    if (key !== this.key) {
+      this.key = key
+      let m = ''
+      for (const g of play.ghosts) if (g.tick <= d.stopTick) m += `<i class="${g.tick === d.stopTick && !d.dead ? 'stop' : ''}" data-tick="${g.tick}" style="left:${pct(g.tick)}" title="Ghost at ${(g.tick / TPS).toFixed(2)}s"></i>`
+      if (d.dead) m += `<i class="death" data-tick="${d.stopTick}" style="left:100%" title="Death"></i>`
+      q.querySelector('.dir-marks').innerHTML = m
+    }
+    const back = d.stopTick - d.cursor
+    $('dirTime').textContent = `${(d.cursor / TPS).toFixed(2)}s / ${(d.stopTick / TPS).toFixed(2)}s`
+    const plan = play.resumePlan()
+    const ch = play.session.charges
+    let st = '', cls = 'dir-status'
+    if (performance.now() < this.flashT) { st = this.flashMsg; cls += ' warn' }
+    else if (!plan.ok) { st = plan.why; cls += ' warn' }
+    else if (plan.snap) { st = `No rewinds left: resuming returns to ${(d.stopTick / TPS).toFixed(2)}s`; cls += ' warn' }
+    else if (plan.rewind) { st = `Resuming here rewinds ${(back / TPS).toFixed(2)}s · uses 1 of ${ch} rewind${ch === 1 ? '' : 's'}`; cls += ' rewind' }
+    else st = `Resume is free here · ${ch} rewind${ch === 1 ? '' : 's'} left`
+    const sEl = $('dirStatus')
+    if (sEl.className !== cls) sEl.className = cls
+    if (sEl.textContent !== st) sEl.textContent = st
+    const btn = $('dirPlay')
+    const outOfTime = d.dead && ch <= 0
+    const label = outOfTime ? '↻ Retry' : plan.rewind ? '◀ Rewind here' : '▶ Resume'
+    if (btn.textContent !== label) btn.textContent = label
+    btn.disabled = !plan.ok && !outOfTime
+    btn.dataset.retry = outOfTime ? '1' : ''
+    btn.onclick = outOfTime ? () => this.app.startLevel(play.level) : null
+  }
+}
+
 export class UI {
   constructor(app) {
     this.app = app
     this.hud = new Hud()
+    this.director = new Director(app)
     this.lbLevel = 'l1'
   }
 
@@ -178,7 +246,7 @@ export class UI {
       <div class="col left">
         <div class="logo">PARADOX<span>SHIFT</span></div>
         <div class="who">${handle ? 'Agent ' + esc(handle) : 'Agent unknown'}${total ? ` · campaign ${fmt(total)}` : ''}</div>
-        <div class="tag">Time moves only when you move. Freeze it, rewind it, fast-forward it. Every rewind leaves an echo of you behind that fights on, and the final timeline plays back as a replay you can record and share.</div>
+        <div class="tag">Time moves only when you move. Stop it whenever you like, then drag time back and forth like a film until you find the moment to strike. Every stop leaves a ghost of you behind, and the final timeline plays back as a replay you can record and share.</div>
         <div class="levels">${cards}</div>
         ${Object.keys(save.replays || {}).length ? `<div class="row"><span class="muted" style="align-self:center">Your best runs:</span>${LEVELS.filter((l) => save.replays[l.id]).map((l) => `<button class="btn small" data-best="${l.id}">▶ ${esc(l.name)}</button>`).join('')}</div>` : ''}
         <div class="row">
@@ -190,9 +258,7 @@ export class UI {
             <kbd>WASD</kbd><span><b>Move</b> · time flows as you move</span>
             <kbd>Mouse</kbd><span><b>Aim</b> · click to shoot, or punch empty-handed</span>
             <kbd>RMB</kbd><span><b>Throw</b> your weapon (also <kbd>G</kbd>) · <kbd>E</kbd> swap weapon</span>
-            <kbd>Q</kbd><span><b>Freeze time</b> · see every bullet's path (also <kbd>Space</kbd>)</span>
-            <kbd>R</kbd><span><b>Hold to rewind</b> · costs a charge, leaves an echo</span>
-            <kbd>F</kbd><span><b>Fast-forward</b> · kills score x1.25 (also <kbd>Shift</kbd>)</span>
+            <kbd>Q</kbd><span><b>Stop / resume time</b> (also <kbd>Space</kbd>) · stopped, a slider scrubs time back and forth; resuming earlier costs a rewind charge</span>
           </div>
         </div>
       </div>
@@ -201,7 +267,7 @@ export class UI {
           <ul class="board" id="lb"><li class="muted">Loading…</li></ul></div>
         <div class="panel"><h3>Scoring</h3><div class="muted">
           Kills chain into a combo up to <b>x5</b>. Three different kill types in a row score <b>STYLE x1.5</b>. The first of each kind scores <b>+250</b>.
-          Headshots, punches, thrown guns, crossfire, parried bullets and echo kills all count as different kinds.
+          Headshots, punches, thrown guns, crossfire, and parried bullets all count as different kinds.
           At the end: <b>time bonus</b> under par, <b>+400</b> per unused charge, <b>+1000</b> for no rewinds at all.</div></div>
       </div>`
     show('menu')
@@ -248,12 +314,12 @@ export class UI {
   results(level, res, info) {
     const el = $('results')
     const g = grade(level, res.total)
-    const kinds = Object.keys(KIND_LABEL).map((k) => `<span class="${info.kinds[k] ? '' : 'off'}">${KIND_LABEL[k]}${info.kinds[k] > 1 ? ' ×' + info.kinds[k] : ''}</span>`).join('')
+    const kinds = Object.keys(KIND_LABEL).filter((k) => k !== 'ECHO' || info.kinds.ECHO).map((k) => `<span class="${info.kinds[k] ? '' : 'off'}">${KIND_LABEL[k]}${info.kinds[k] > 1 ? ' ×' + info.kinds[k] : ''}</span>`).join('')
     const idx = LEVELS.indexOf(level)
     const next = LEVELS[idx + 1]
     el.innerHTML = `<div class="card">
       <h2>${esc(level.name)} CLEARED</h2>
-      <div class="sub">${res.secs.toFixed(2)}s (par ${level.par}s) · ${info.kills} kills · max combo x${Math.min(1 + 0.5 * (info.maxCombo - 1), 5)} · ${info.echoes} echo${info.echoes === 1 ? '' : 'es'}</div>
+      <div class="sub">${res.secs.toFixed(2)}s (par ${level.par}s) · ${info.kills} kills · max combo x${Math.min(1 + 0.5 * (info.maxCombo - 1), 5)} · ${info.rewinds} rewind${info.rewinds === 1 ? '' : 's'} · ${info.ghosts} ghost${info.ghosts === 1 ? '' : 's'}</div>
       <div><span class="big">${fmt(res.total)}</span><span class="grade ${g}">${g}</span></div>
       ${info.newBest ? '<div class="newbest">NEW PERSONAL BEST</div>' : `<div class="muted">Best: ${fmt(info.best)}</div>`}
       <table class="breakdown">
@@ -267,12 +333,13 @@ export class UI {
       <div class="kinds">${kinds}</div>
       <div class="row">
         <button class="btn primary" data-a="replay">▶ Watch replay</button>
+        <button class="btn" data-a="save">⬇ Save replay file</button>
         <button class="btn" data-a="record">● Record video</button>
         <button class="btn" data-a="retry">Retry</button>
         ${next ? '<button class="btn" data-a="next">Next level</button>' : ''}
         <button class="btn" data-a="menu">Menu</button>
       </div>
-      <div class="share"><div class="muted">Replay code: anyone can paste it into <b>Watch a replay code</b> to see this exact run.</div>
+      <div class="share"><div class="muted">The replay is a tiny data file (<b id="repSize">…</b>) that the game re-simulates exactly, far smaller than a video. Share the file or the code below; anyone can open it with <b>Watch a replay</b>. Record video exports a regular video file instead.</div>
         <textarea readonly id="codeBox">${esc(info.code || 'encoding…')}</textarea>
         <div class="row"><button class="btn small" data-a="copy">Copy code</button></div>
         <div class="status" id="resStatus">${esc(info.status || '')}</div>
@@ -286,8 +353,20 @@ export class UI {
     on('next', () => this.app.chooseLevel(next.id))
     on('menu', () => this.app.toMenu())
     on('copy', () => this.copy($('codeBox').value))
+    on('save', () => this.app.saveReplayFile())
+    this.setCode(info.code)
   }
-  setCode(code) { const b = $('codeBox'); if (b) b.value = code }
+  setCode(code) {
+    const b = $('codeBox'); if (b) b.value = code
+    const z = $('repSize'); if (z && code && code.startsWith('PX1.')) z.textContent = (code.length / 1024).toFixed(1) + ' KB'
+  }
+  download(blob, name) {
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url; a.download = name
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
+  }
   status(t) { const s = $('resStatus'); if (s) s.textContent = t }
 
   async copy(text) {
@@ -309,12 +388,19 @@ export class UI {
 
   watchDialog(err) {
     const el = $('modal')
-    el.innerHTML = `<div class="card"><h2>Watch a replay</h2><div class="sub">Paste a replay code. The run re-simulates exactly as it was played.</div>
+    el.innerHTML = `<div class="card"><h2>Watch a replay</h2><div class="sub">Open a replay file (.pxr) or paste a replay code. The run re-simulates exactly as it was played.</div>
+      <div class="row" style="margin-bottom:10px"><label class="btn small" for="watchFile">Open replay file…</label><input id="watchFile" type="file" accept=".pxr,.txt,text/plain" hidden></div>
       <textarea id="watchBox" placeholder="PX1.…"></textarea><div class="status">${esc(err || '')}</div>
       <div class="row" style="margin-top:10px"><button class="btn primary" data-a="go">Watch</button><button class="btn" data-a="close">Close</button></div></div>`
     show('modal')
     el.querySelector('[data-a=go]').onclick = () => this.app.watchCode($('watchBox').value)
     el.querySelector('[data-a=close]').onclick = () => show('modal', false)
+    $('watchFile').onchange = async (e) => {
+      const f = e.target.files && e.target.files[0]
+      if (!f) return
+      if (f.size > 512 * 1024) { this.watchDialog('That file is too large to be a replay.'); return }
+      this.app.watchCode(await f.text())
+    }
     setTimeout(() => $('watchBox').focus(), 0)
   }
 
