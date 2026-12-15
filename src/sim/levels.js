@@ -52,6 +52,7 @@ export const TUTORIAL = {
     { type: 'gunner', x: 6.5, z: -9.2, passive: true },
     { type: 'shotgunner', x: -2.5, z: -14, passive: true },
     { type: 'gunner', x: -4, z: -19, passive: true },
+    { type: 'drone', x: 6.5, z: -18, passive: true },
   ],
   hints: [],
 }
@@ -62,7 +63,7 @@ export const LEVELS = [
     stars: [3500, 5500], // scores for 2 and 3 stars; clearing gives 1
     need: 0, // stars needed in total to unlock
     name: 'First Second',
-    blurb: 'Time moves only when you move. Take the pistol.',
+    blurb: 'Take the pistol. Bullet time is yours.',
     par: 14,
     charges: 3,
     size: [18, 18],
@@ -82,9 +83,9 @@ export const LEVELS = [
       { type: 'rusher', x: 0, z: -8, t: 4 },
     ],
     hints: [
-      'Move to make time flow. Stand still and the world almost stops.',
-      'Press {stop} to stop time. Drag the view to look around, then press {stop} to resume.',
-      'Click to shoot. Empty-handed, click to punch. {kick} kicks them into the air. {throw} throws your gun.',
+      'Press {slow} for bullet time: the world slows right down, you barely do. Kills refill the meter.',
+      'Press {stop} to stop time completely. Drag the view to look around, then press {stop} to resume.',
+      'Click to shoot, {reload} to reload. Empty-handed, click to punch. {kick} kicks them into the air. {throw} throws your gun.',
       'While stopped, drag the slider back to rewind. Every stop leaves a ghost of you.',
     ],
   },
@@ -155,15 +156,17 @@ export const LEVELS = [
       { type: 'shotgunner', x: 0, z: -11, t: 8 },
       { type: 'gunner', x: -11, z: 11, t: 11 },
       { type: 'gunner', x: 11, z: 11, t: 11 },
+      { type: 'drone', x: -10, z: -10, t: 7 },
+      { type: 'drone', x: 10, z: -10, t: 7 },
     ],
-    hints: ['Kills within 2.5 seconds of each other chain a combo, up to x5. Stunts (kicks, disarms, juggles) keep a chain alive.', 'Rushers cannot reach you on a rail or a table.'],
+    hints: ['Drones fly over cover. Shoot them down, or jump and kick one out of the air for a CRASH.', 'Kills within 2.5 seconds of each other chain a combo, up to x5. Stunts (kicks, disarms, juggles) keep a chain alive.', 'Rushers cannot reach you on a rail or a table.'],
   },
   {
     id: 'l4',
     stars: [6000, 9500], // scores for 2 and 3 stars; clearing gives 1
     need: 6, // stars needed in total to unlock
     name: 'Sightlines',
-    blurb: 'Snipers paint you before they fire. Freeze, read the lasers, move.',
+    blurb: 'Snipers paint you before they fire. Read the lasers, slow time, move.',
     par: 32,
     charges: 3,
     size: [36, 36],
@@ -190,6 +193,7 @@ export const LEVELS = [
       { type: 'rusher', x: 13, z: 2, t: 3 },
       { type: 'rusher', x: -13, z: 4, t: 3 },
       { type: 'shotgunner', x: 0, z: -15, t: 9 },
+      { type: 'drone', x: 0, z: -14, t: 6 },
     ],
     hints: ['A red line is a shot about to happen. It brightens just before it fires. Stop time and read them.'],
   },
@@ -198,7 +202,7 @@ export const LEVELS = [
     stars: [9000, 14000], // scores for 2 and 3 stars; clearing gives 1
     need: 9, // stars needed in total to unlock
     name: 'Last Stand',
-    blurb: 'Twelve of them from every side. Stop often; rewind your mistakes.',
+    blurb: 'Fourteen of them from every side, two in the air. Rewind your mistakes.',
     par: 40,
     charges: 5,
     size: [28, 28],
@@ -232,6 +236,8 @@ export const LEVELS = [
       { type: 'sniper', x: 12.5, z: 12.5, t: 10 },
       { type: 'gunner', x: 0, z: -13, t: 13 },
       { type: 'gunner', x: 0, z: 13, t: 13 },
+      { type: 'drone', x: -12, z: 0, t: 8 },
+      { type: 'drone', x: 12, z: 0, t: 8 },
     ],
     hints: ['Five rewinds here. Stop time, scrub back, try the moment again.'],
   },

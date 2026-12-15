@@ -7,6 +7,7 @@ export const ENEMY_COLORS = {
   shotgunner: 0xf2a900,
   rusher: 0xe8194a,
   sniper: 0x8a3ffc,
+  drone: 0x2f6bff,
 }
 
 const cyl = (rt, rb, h, seg = 8) => new THREE.CylinderGeometry(rt, rb, h, seg)
@@ -171,4 +172,42 @@ export function gridTexture() {
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 4
   return t
+}
+
+// The flying enemy: a round hull with one eye in front (+z), two rotor pods and a gun slung
+// underneath. tilt banks with its motion; rotors spin.
+export function makeDrone(bodyMat, eyeMat, jointMat, gunMat) {
+  const root = new THREE.Group()
+  const tilt = new THREE.Group()
+  root.add(tilt)
+  const add = (geo, m, x, y, z, parent = tilt) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o }
+  const hull = add(new THREE.IcosahedronGeometry(0.34, 1), bodyMat, 0, 0, 0)
+  hull.scale.set(1, 0.78, 1.12)
+  add(new THREE.TorusGeometry(0.35, 0.03, 6, 20), jointMat, 0, -0.02, 0).rotation.x = Math.PI / 2 // belly band
+  add(box(0.04, 0.15, 0.32), bodyMat, 0, 0.3, -0.06) // dorsal fin
+  add(box(0.2, 0.05, 0.12), jointMat, 0, -0.27, 0.02) // gun mount
+  // the eye: a dark socket ring and a glowing lens
+  const ring = add(cyl(0.17, 0.17, 0.08, 12), jointMat, 0, 0.02, 0.33)
+  ring.rotation.x = Math.PI / 2
+  const eye = add(new THREE.SphereGeometry(0.11, 12, 8), eyeMat, 0, 0.02, 0.36)
+  eye.scale.z = 0.6
+  for (const side of [-1, 1]) {
+    add(box(0.05, 0.07, 0.08), eyeMat, side * 0.25, 0.06, 0.24) // side running lights
+    add(box(0.42, 0.05, 0.09), jointMat, side * 0.5, 0.04, 0) // arm
+    add(cyl(0.075, 0.06, 0.14, 10), bodyMat, side * 0.74, 0.06, 0) // motor pod
+    const guard = add(new THREE.TorusGeometry(0.21, 0.018, 5, 22), jointMat, side * 0.74, 0.15, 0)
+    guard.rotation.x = Math.PI / 2
+  }
+  const rotors = [-1, 1].map((side) => {
+    const r = new THREE.Group()
+    r.position.set(side * 0.74, 0.15, 0)
+    for (let i = 0; i < 2; i++) { const b = new THREE.Mesh(box(0.36, 0.008, 0.045), jointMat); b.rotation.y = i * Math.PI / 2; r.add(b) }
+    tilt.add(r)
+    return r
+  })
+  const gun = makeGun('pistol', gunMat)
+  gun.rotation.y = Math.PI
+  gun.position.set(0, -0.36, 0.06)
+  tilt.add(gun)
+  return { root, tilt, rotors, head: eye, gun, drone: true }
 }

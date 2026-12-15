@@ -203,5 +203,15 @@ export class Audio {
   land() { this.tone({ f0: 110, f1: 45, peak: 0.35, dec: 0.12 }); this.noiseHit({ freq: 300, type: 'lowpass', peak: 0.25, dec: 0.08 }) }
   grind() { this.tone({ f0: 1400, f1: 1100, type: 'sawtooth', peak: 0.05, dec: 0.35 }); this.noiseHit({ freq: 3200, q: 2, peak: 0.18, dec: 0.3 }) }
   launch() { this.tone({ f0: 180, f1: 520, type: 'triangle', peak: 0.22, dec: 0.18 }) }
+  // magazine out (a low clack and a slide of noise), magazine home (two sharp clicks)
+  reload(done) {
+    if (done) { this.tone({ f0: 1500, f1: 1100, type: 'square', peak: 0.07, dec: 0.04 }); this.tone({ f0: 1900, f1: 1500, type: 'square', peak: 0.06, dec: 0.04, delay: 0.07 }) }
+    else { this.tone({ f0: 420, f1: 260, type: 'square', peak: 0.06, dec: 0.06 }); this.noiseHit({ freq: 1800, q: 1.5, peak: 0.12, dec: 0.14, delay: 0.05 }) }
+  }
+  // bullet time: a falling sweep in, a rising one out
+  bulletTime(on) {
+    this.tone({ f0: on ? 900 : 120, f1: on ? 120 : 900, type: 'sine', peak: 0.16, dec: 0.45, a: 0.02 })
+    this.noiseHit({ freq: on ? 500 : 1500, q: 0.7, type: 'bandpass', peak: 0.12, dec: 0.4, rate: on ? 0.5 : 1.4 })
+  }
   step(ok) { ok ? [784, 1175].forEach((f, i) => this.tone({ f0: f, f1: f, type: 'triangle', peak: 0.12, dec: 0.25, delay: i * 0.07 })) : this.ui() }
 }

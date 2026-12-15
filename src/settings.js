@@ -1,6 +1,6 @@
 // Every setting in one schema: the settings screen is built from it and every load goes
 // through sanitizeSettings, so a stored value can only be an allowed one.
-import { sanitizeBinds } from './bindings.js'
+import { sanitizeBinds, BINDS_V } from './bindings.js'
 
 export const SCHEMA = [
   { tab: 'Mouse', key: 'sens', label: 'Sensitivity', type: 'range', min: 0.1, max: 4, step: 0.05, def: 1 },
@@ -24,6 +24,7 @@ export function sanitizeSettings(st) {
     else if (f.type === 'bool') out[f.key] = typeof v === 'boolean' ? v : f.def
     else out[f.key] = f.options.some((o) => o[0] === v) ? v : f.def
   }
-  out.binds = sanitizeBinds(st && st.binds)
+  out.binds = sanitizeBinds(st && st.binds, st && typeof st.bindsV === 'number' ? st.bindsV : st && st.binds ? 1 : BINDS_V)
+  out.bindsV = BINDS_V
   return out
 }

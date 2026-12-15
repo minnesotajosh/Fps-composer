@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import { makeHumanoid, makeGun, makeHand, blobTexture, gridTexture, ENEMY_COLORS } from './models.js'
+import { makeHumanoid, makeDrone, makeGun, makeHand, blobTexture, gridTexture, ENEMY_COLORS } from './models.js'
 import { rayWalls } from '../sim/dmath.js'
-import { ENEMY, EYE } from '../sim/sim.js'
+import { ENEMY, EYE, TPS } from '../sim/sim.js'
 
 const lerp = (a, b, t) => a + (b - a) * t
 const MAX_SHARDS = 900
@@ -107,8 +107,9 @@ export class Renderer {
     this.boot.add(shin, sole, toe)
     this.boot.visible = false
     this.vmScene.add(this.boot)
-    this.vm = { kick: 0, punch: 0, swayX: 0, swayY: 0, bob: 0, type: null, throwT: 0, pick: 0, kickT: 0 }
+    this.vm = { reloadK: 0, kick: 0, punch: 0, swayX: 0, swayY: 0, bob: 0, type: null, throwT: 0, pick: 0, kickT: 0 }
     this.zoom = 0
+    this.fxWorldDt = 0
     this.baseFov = 78
     this.railMat = new THREE.MeshStandardMaterial({ color: 0x19c3c3, emissive: 0x0aa3a8, emissiveIntensity: 0.7, roughness: 0.3, metalness: 0.5 })
     this.postMat = new THREE.MeshStandardMaterial({ color: 0xb9bec6, roughness: 0.6, metalness: 0.2, flatShading: true })
@@ -382,14 +383,14 @@ export class Renderer {
     let o = this.enemyObjs.get(e.id)
     if (!o) {
       const m = this.enemyMats[e.type]
-      o = makeHumanoid(m.body, m.head, ENEMY[e.type].weapon, this.gunMat, m.joint)
+      o = e.type === 'drone' ? makeDrone(m.body, m.head, m.joint, this.gunMat) : makeHumanoid(m.body, m.head, ENEMY[e.type].weapon, this.gunMat, m.joint)
       o.root.rotation.order = 'YXZ'
       if (e.type === 'rusher') { o.root.scale.setScalar(0.92) }
       if (e.type === 'sniper') { o.head.scale.set(0.8, 1.35, 0.8) }
       const blob = new THREE.Mesh(this.blobGeo, this.blobMat)
       blob.scale.set(1.3, 1, 1.3)
       blob.position.y = 0.015
-      o.root.add(blob)
+      if (o.drone) { o.shadow = blob; this.dynamic.add(blob) } else o.root.add(blob)
       this.dynamic.add(o.root)
       const lg = new THREE.BufferGeometry()
       lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3))
@@ -427,6 +428,53 @@ export class Renderer {
     }
   }
 
+  // The red line of a shot being wound up, from (sx, sy, sz) to the first wall. k: 0..1 windup.
+  aimLaser(o, e, sx, sy, sz, k) {
+    const L = e.type === 'sniper' ? 80 : 40
+    const ex = sx + e.ax * L, ey = sy + e.ay * L, ez = sz + e.az * L
+    const t = rayWalls(this.level.walls, sx, sy, sz, ex, ey, ez)
+    const tt = t < 0 ? 1 : t
+    const p = o.laser.geometry.attributes.position.array
+    p[0] = sx; p[1] = sy; p[2] = sz
+    p[3] = sx + (ex - sx) * tt; p[4] = Math.max(0, sy + (ey - sy) * tt); p[5] = sz + (ez - sz) * tt
+    o.laser.geometry.attributes.position.needsUpdate = true
+    o.laser.visible = true
+    o.laser.material.opacity = 0.15 + 0.85 * k * k
+  }
+
+  // A drone hovers, faces its target (or its aim while winding up), banks into its motion
+  // and tumbles when knocked out of the air.
+  poseDrone(e, o, x, y, z, alpha) {
+    const wind = e.state === 'windup'
+    const fx = wind ? e.ax : e.fx, fz = wind ? e.az : e.fz
+    o.root.position.set(x, y, z)
+    o.root.rotation.y = Math.atan2(fx, fz)
+    o.shadow.position.set(x, 0.015, z)
+    const sc = Math.max(0.4, 1.2 - y * 0.2)
+    o.shadow.scale.set(sc, 1, sc)
+    // bank: forward motion pitches the nose down, sideways motion rolls
+    const vx = (e.x - e.px) * TPS, vz = (e.z - e.pz) * TPS
+    const cs = Math.cos(o.root.rotation.y), sn = Math.sin(o.root.rotation.y)
+    const fwd = vx * sn + vz * cs, side = vx * cs - vz * sn
+    if (e.air) {
+      o.tilt.rotation.x = (e.airT + alpha) * 0.22
+      o.tilt.rotation.z = (e.airT + alpha) * 0.13
+    } else {
+      o.tilt.rotation.x += (Math.max(-0.35, Math.min(0.35, fwd * 0.12)) - o.tilt.rotation.x) * 0.15
+      o.tilt.rotation.z += (Math.max(-0.35, Math.min(0.35, -side * 0.12)) - o.tilt.rotation.z) * 0.15
+    }
+    // rotors turn with the world's clock, so they crawl in bullet time and stop when time does
+    const spin = e.air ? 0.15 : 1.2
+    o.rotorT = (o.rotorT || 0) + this.fxWorldDt * 60 * spin
+    o.rotors[0].rotation.y = o.rotorT
+    o.rotors[1].rotation.y = -o.rotorT
+    const k = wind ? 1 - e.timer / ENEMY.drone.windup : 0
+    this.enemyMats.drone.head.emissiveIntensity = 1.3
+    o.head.scale.setScalar(1 + (wind ? 0.2 * Math.sin(this.time * 30) * k : 0))
+    if (o.spawnT < 1) { o.spawnT = Math.min(1, o.spawnT + 0.05); o.root.scale.setScalar(0.2 + 0.8 * o.spawnT) }
+    if (wind && !e.air) this.aimLaser(o, e, x + e.ax * 0.6, y - 0.25, z + e.az * 0.6, k)
+  }
+
   // Bring meshes in line with a sim state. alpha interpolates from the previous tick.
   sync(s, alpha, opts = {}) {
     const seen = new Set()
@@ -436,8 +484,10 @@ export class Renderer {
       seen.add(e.id)
       o.root.visible = e.alive
       o.laser.visible = false
+      if (o.shadow) o.shadow.visible = e.alive
       if (!e.alive) continue
       const x = lerp(e.px, e.x, alpha), z = lerp(e.pz, e.z, alpha), y = lerp(e.py ?? e.y, e.y || 0, alpha)
+      if (o.drone) { this.poseDrone(e, o, x, y, z, alpha); continue }
       const melee = e.type === 'rusher' || e.disarmed
       const lying = e.down > 0 && !e.air
       o.root.position.set(x, y + (lying ? 0.22 : 0), z)
@@ -485,19 +535,7 @@ export class Renderer {
       mat.emissiveIntensity = 1.3
       o.head.scale.setScalar(1 + (wind ? 0.12 * Math.sin(this.time * 30) * k : 0))
       if (o.spawnT < 1) { o.spawnT = Math.min(1, o.spawnT + 0.05); o.root.scale.setScalar((e.type === 'rusher' ? 0.92 : 1) * (0.2 + 0.8 * o.spawnT)) }
-      if (wind && !melee && !e.air && !lying) {
-        const sx = x + e.ax * 0.5, sy = 1.45, sz = z + e.az * 0.5
-        const L = e.type === 'sniper' ? 80 : 40
-        const ex = sx + e.ax * L, ey = sy + e.ay * L, ez = sz + e.az * L
-        const t = rayWalls(this.level.walls, sx, sy, sz, ex, ey, ez)
-        const tt = t < 0 ? 1 : t
-        const p = o.laser.geometry.attributes.position.array
-        p[0] = sx; p[1] = sy; p[2] = sz
-        p[3] = sx + (ex - sx) * tt; p[4] = Math.max(0, sy + (ey - sy) * tt); p[5] = sz + (ez - sz) * tt
-        o.laser.geometry.attributes.position.needsUpdate = true
-        o.laser.visible = true
-        o.laser.material.opacity = 0.15 + 0.85 * k * k
-      }
+      if (wind && !melee && !e.air && !lying) this.aimLaser(o, e, x + e.ax * 0.5, 1.45, z + e.az * 0.5, k)
     }
     for (const [id, o] of this.enemyObjs) if (!seen.has(id)) { o.root.visible = false; o.laser.visible = false }
 
@@ -662,6 +700,7 @@ export class Renderer {
   // World-time particles: they hang in the air while time is stopped.
   updateFx(worldDt, realDt) {
     this.time += realDt
+    this.fxWorldDt = worldDt
     const g = 9.8
     let n = 0
     const m = this._m, q = this._q, e = new THREE.Euler()
@@ -729,12 +768,14 @@ export class Renderer {
     for (const [t, g] of Object.entries(this.vmGuns)) {
       g.visible = visible && held === t
       if (!g.visible) continue
-      const drop = vm.pick * 0.25 + vm.throwT * 0.3
+      // reloading: the gun dips and rolls inward, then comes back up
+      const rk = vm.reloadK > 0 ? Math.sin(Math.min(1, vm.reloadK) * Math.PI) : 0
+      const drop = vm.pick * 0.25 + vm.throwT * 0.3 + rk * 0.16
       // held off to the right; aiming brings it toward the centre of the view
       const z = this.zoom
       const fwd = t === 'rifle' ? 0.16 : t === 'shotgun' ? 0.1 : 0 // long guns sit further out so the stock stays off the lens
       g.position.set(0.19 - 0.12 * z + bx * (1 - z) + vm.swayX, -0.17 + 0.05 * z - by * (1 - z) + vm.swayY - drop + vm.kick * 0.03, -0.5 - fwd + 0.06 * z + vm.kick * 0.1)
-      g.rotation.set(vm.kick * 0.45 + vm.swayY * 2, 0.06 + vm.swayX * 2, 0)
+      g.rotation.set(vm.kick * 0.45 + vm.swayY * 2 + rk * 0.5, 0.06 + vm.swayX * 2 - rk * 0.25, rk * 0.6)
     }
     const p = vm.punch
     const jab = p > 0 ? Math.sin((1 - p) * Math.PI) : 0

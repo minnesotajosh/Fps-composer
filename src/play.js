@@ -1,8 +1,9 @@
-// Live play. The player moves in real time; the world advances only as fast as they move.
-// One key stops time and opens the director slider: scrub anywhere from the start of the
-// level up to the moment time stopped, then resume from there. Every stop leaves a ghost.
+// Live play. The world runs in real time; bullet time slows it while its meter lasts, and the
+// player slows less than the world does. One key stops time and opens the director slider:
+// scrub anywhere from the start of the level up to the moment time stopped, then resume from
+// there. Every stop leaves a ghost.
 import { Session } from './sim/session.js'
-import { ACT, DT, TPS, EYE, EYE_LOW, GRAV, finalScore } from './sim/sim.js'
+import { ACT, DT, TPS, EYE, EYE_LOW, GRAV, WEAPONS, finalScore } from './sim/sim.js'
 import { pushOutAbove, groundAt } from './sim/dmath.js'
 import { Tutorial } from './tutorial.js'
 import { keyFor } from './bindings.js'
@@ -14,7 +15,9 @@ const SLIDE_V = 9.6
 const JUMP_V = 6.2
 const RAIL_V = 8.5
 const STEP = 0.35
-const BASE_TS = 0.035
+const BT_TS = 0.14 // the world's speed in bullet time
+const BT_SELF = 0.45 // the player's own speed in bullet time
+const BT_MIN = 120 // meter needed to switch it on
 const MAX_TICKS_PER_FRAME = 6
 const LOOK = 0.0022
 
@@ -29,7 +32,8 @@ export class Play {
     this.rec = { x: sp.x, z: sp.z, y: 0 }
     this.tutorial = null
     this.mode = 'play' // play | frozen | cleared
-    this.ts = BASE_TS
+    this.ts = 1
+    this.slow = false
     this.accum = 0
     this.latched = 0
     this.fireWait = 0
@@ -88,7 +92,8 @@ export class Play {
     if (this.tutorial) this.tutorial.update(dt)
     const back = this.dir ? this.dir.stopTick - this.dir.cursor : 0
     const k = 1 - Math.exp(-dt * 10)
-    this.post.pause += ((this.frozen ? 1 : 0) - this.post.pause) * k
+    const slowK = this.mode === 'play' ? (1 - this.ts) / (1 - BT_TS) : 0
+    this.post.pause += ((this.frozen ? 1 : slowK * 0.4) - this.post.pause) * k
     this.post.rewind += ((this.frozen && back > 0 ? Math.min(0.6, 0.25 + back / 240) : 0) - this.post.rewind) * k
     this.post.dead += ((this.frozen && this.dir.dead && back < 4 ? 1 : 0) - this.post.dead) * k
 
@@ -113,6 +118,8 @@ export class Play {
     const meShown = shown.actors.find((a) => a.kind === 'player')
     const deadNow = this.post.dead > 0.5
     const held = meShown && meShown.weapon ? meShown.weapon.type : null
+    // 0..1 through a reload (0 when not reloading)
+    renderer.vm.reloadK = meShown && meShown.weapon && meShown.weapon.rl > 0 ? 1 - meShown.weapon.rl / WEAPONS[meShown.weapon.type].reload : 0
     renderer.updateViewModel(dt, held, moving, !deadNow)
     renderer.render(this.post, !deadNow)
     ui.hud.update(this, shown)
@@ -129,21 +136,26 @@ export class Play {
     if (input.actHit('throw')) this.latched |= ACT.THROW
     if (input.actHit('interact')) this.latched |= ACT.PICK
     if (input.actHit('kick')) this.latched |= ACT.KICK
-    if (this.latched) this.actionT = 0.14
+    if (input.actHit('reload')) this.latched |= ACT.RELOAD
+
+    // bullet time: a toggle, on while the meter lasts
+    if (input.actHit('slow')) {
+      if (this.slow) this.setSlow(false)
+      else if (this.state.bt >= BT_MIN) this.setSlow(true)
+      else { this.app.audio.dry(); this.app.ui.hud.toast('Bullet time is recharging. Kills fill it faster.') }
+    }
+    if (this.slow && this.state.bt <= 0) this.setSlow(false)
 
     let fw = 0, st = 0
     if (input.act('forward')) fw += 1
     if (input.act('back')) fw -= 1
     if (input.act('right')) st += 1
     if (input.act('left')) st -= 1
-    this.move(dt, fw, st, input.actHit('jump'), input.actHit('crouch'), input.act('crouch'), input.act('sprint'))
-
-    // time flows with motion, a little with looking, briefly with every action
-    this.actionT = Math.max(0, this.actionT - dt)
-    const moveK = Math.min(1, (Math.hypot(c.vx, c.vz) + Math.abs(c.vy) * 0.5) / SPEED)
-    const lookK = Math.min(0.25, Math.hypot(mx, my) * 0.004)
-    const target = Math.max(BASE_TS, moveK, lookK, this.actionT > 0 ? 0.9 : 0)
-    this.ts += (target - this.ts) * (1 - Math.exp(-dt * (target > this.ts ? 16 : 7)))
+    // in bullet time the world slows a lot and you slow a little, so you are fast within it
+    const target = this.slow ? BT_TS : 1
+    this.ts += (target - this.ts) * (1 - Math.exp(-dt * (target > this.ts ? 6 : 10)))
+    const self = 1 - (1 - BT_SELF) * Math.max(0, (1 - this.ts) / (1 - BT_TS))
+    this.move(dt * self, fw, st, input.actHit('jump'), input.actHit('crouch'), input.act('crouch'), input.act('sprint'))
 
     this.accum += dt * this.ts
     // ticks take the path from the last recorded pose to this one
@@ -155,6 +167,7 @@ export class Play {
       let keep = 0
       // a shot waits (briefly) for the weapon to be ready instead of being lost
       const me = this.me
+      if (act & ACT.FIRE && me && me.weapon && me.weapon.rl > 0) act &= ~ACT.FIRE // no shots mid-reload
       if (act & ACT.FIRE && me && me.weapon && me.weapon.ammo > 0 && me.cd > 1 && this.fireWait < 0.4) {
         act &= ~ACT.FIRE
         keep = ACT.FIRE
@@ -165,6 +178,7 @@ export class Play {
       this.latched = keep
       if (c.low) act |= ACT.SLIDE
       if (c.rail) act |= ACT.RAIL
+      if (this.slow) act |= ACT.SLOW
       // spread this frame's motion over its ticks so speed reads the same at any frame rate
       const f = i / n
       this.session.advance(ox + (c.x - ox) * f, oz + (c.z - oz) * f, c.yaw, c.pitch, act, (ev) => this.onEvent(ev), oy + (c.y - oy) * f)
@@ -276,6 +290,13 @@ export class Play {
     }
   }
 
+  setSlow(on) {
+    if (this.slow === on) return
+    this.slow = on
+    this.app.audio.bulletTime(on)
+    if (on) this.stats.slows = (this.stats.slows || 0) + 1
+  }
+
   // ---------------- stopping time ----------------
   freeze(dead) {
     const s = this.state
@@ -369,7 +390,8 @@ export class Play {
     this.rec = { x: c.x, z: c.z, y: c.y }
     if (this.tutorial) this.tutorial.onResume(plan)
     this.accum = 0
-    this.ts = BASE_TS
+    if (this.slow && this.state.bt <= 0) this.slow = false
+    this.ts = this.slow ? BT_TS : 1
     this.mode = 'play'
     this.dir = null
     this.app.ui.director.hide()
@@ -412,6 +434,8 @@ export class Play {
       case 'throw': if (me && ev.id === me.id) { renderer.vm.throwT = 1; audio.whoosh() } break
       case 'pickup': if (me && ev.id === me.id) { renderer.vm.pick = 1; audio.pickup() } break
       case 'dry': if (me && ev.id === me.id) audio.dry(); break
+      case 'reload': if (me && ev.id === me.id) audio.reload(false); break
+      case 'reloaded': if (me && ev.id === me.id) audio.reload(true); break
       case 'clank': audio.clank(); break
       case 'windup': {
         const e = this.state.enemies.find((x) => x.id === ev.id)

@@ -1,7 +1,7 @@
 import { LEVELS, TUTORIAL, starsFor, totalStars } from './sim/levels.js'
 import { ACTIONS, keyName, keyFor, rebind, defaultBinds } from './bindings.js'
 import { SCHEMA } from './settings.js'
-import { TPS, COMBO_WINDOW, KIND_LABEL } from './sim/sim.js'
+import { TPS, COMBO_WINDOW, KIND_LABEL, BT_MAX, WEAPONS } from './sim/sim.js'
 
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -56,7 +56,7 @@ class Hud {
     $('popups').innerHTML = ''
     $('tut').classList.remove('on')
     const kb = (id, t) => `<span><kbd>${esc(keyFor(id))}</kbd> ${t}</span>`
-    $('keys').innerHTML = kb('stop', 'stop time') + kb('jump', 'jump') + kb('crouch', 'slide') + kb('kick', 'kick')
+    $('keys').innerHTML = kb('slow', 'bullet time') + kb('stop', 'stop time') + kb('reload', 'reload') + kb('jump', 'jump') + kb('crouch', 'slide') + kb('kick', 'kick')
     this.banner(null)
     this.toast(null)
   }
@@ -125,11 +125,19 @@ class Hud {
       else { ts = play.dir.dead ? '✕  DEAD' : '❚❚  STOPPED'; cls += ' frozen' }
     }
     else if (play.mode === 'cleared') ts = 'CLEARED'
+    else if (play.slow) { ts = `◔  BULLET TIME ${play.ts.toFixed(2)}×`; cls += ' slow' }
     else ts = `▶  ${play.ts.toFixed(2)}×`
     const t = $('timeState')
     if (t.className !== cls) t.className = cls
     this.set('timeState', ts)
     this.set('clock', `<b>${(s.tick / TPS).toFixed(2)}</b>s  ·  par ${lv.par}s`)
+    // bullet-time meter
+    const btf = s.bt / BT_MAX
+    const btEl = $('bt')
+    const bcls = 'bt' + (play.slow ? ' on' : s.bt >= 120 ? ' ready' : ' low')
+    if (btEl.className !== bcls) btEl.className = bcls
+    this.set('btKey', `<kbd>${esc(keyFor('slow'))}</kbd> BULLET TIME`)
+    btEl.querySelector('i').style.transform = `scaleX(${btf.toFixed(3)})`
     const target = s.score.total
     this.shownScore += (target - this.shownScore) * 0.25
     if (Math.abs(target - this.shownScore) < 1) this.shownScore = target
@@ -144,9 +152,12 @@ class Hud {
     this.set('weapon', w ? esc(w.type) : 'fists')
     let am = ''
     if (w) {
-      const max = { pistol: 8, shotgun: 4, rifle: 5 }[w.type]
-      for (let i = 0; i < max; i++) am += `<i class="${i < w.ammo ? '' : 'e'}"></i>`
-      if (w.ammo === 0) am = `<span class="note">empty · ${esc(keyFor('throw'))} to throw</span>`
+      const def = WEAPONS[w.type]
+      if (w.rl > 0) am += `<span class="rl"><i style="width:${(100 * (1 - w.rl / def.reload)).toFixed(0)}%"></i></span>`
+      for (let i = 0; i < def.ammo; i++) am += `<i class="${i < w.ammo ? '' : 'e'}"></i>`
+      am += `<span class="res">${w.res}</span>`
+      if (w.rl > 0) { /* the bar above shows the reload */ } else if (w.ammo === 0 && w.res === 0) am = `<span class="note">empty · ${esc(keyFor('throw'))} to throw</span>`
+      else if (w.ammo === 0) am = `<span class="note">${esc(keyFor('reload'))} to reload</span>` + am
     } else am = '<span class="note">click to punch</span>'
     this.set('ammo', am)
     this.drawTimeline(play, s)
@@ -268,7 +279,7 @@ export class UI {
     const stars = totalStars(save.best)
     el.innerHTML = `<div class="title-inner">
         <h1 class="wordmark">PARADOX<span>SHIFT</span></h1>
-        <p class="tagline">Time moves only when you move.</p>
+        <p class="tagline">Slow it. Stop it. Rewind it.</p>
         <nav class="menu-list" aria-label="Main menu">
           <button class="mbtn primary" data-a="play">Play</button>
           <button class="mbtn" data-a="training">Training${save.trained ? '' : ' <em>start here</em>'}</button>
@@ -446,7 +457,7 @@ export class UI {
   }
   setCode(code) {
     const b = $('codeBox'); if (b) b.value = code
-    const z = $('repSize'); if (z && code && code.startsWith('PX2.')) z.textContent = (code.length / 1024).toFixed(1) + ' KB'
+    const z = $('repSize'); if (z && code && code.startsWith('PX3.')) z.textContent = (code.length / 1024).toFixed(1) + ' KB'
   }
   download(blob, name) {
     const url = URL.createObjectURL(blob)
@@ -478,7 +489,7 @@ export class UI {
     const el = $('modal')
     el.innerHTML = `<div class="card"><h2>Watch a replay</h2><div class="sub">Open a replay file (.pxr) or paste a replay code. The run re-simulates exactly as it was played.</div>
       <div class="row" style="margin-bottom:10px"><label class="btn small" for="watchFile">Open replay file…</label><input id="watchFile" type="file" accept=".pxr,.txt,text/plain" hidden></div>
-      <textarea id="watchBox" placeholder="PX2.…"></textarea><div class="status">${esc(err || '')}</div>
+      <textarea id="watchBox" placeholder="PX3.…"></textarea><div class="status">${esc(err || '')}</div>
       <div class="row" style="margin-top:10px"><button class="btn primary" data-a="go">Watch</button><button class="btn" data-a="close">Close</button></div></div>`
     show('modal')
     el.querySelector('[data-a=go]').onclick = () => this.app.watchCode($('watchBox').value)

@@ -2,7 +2,7 @@
 // rail kill. Each must register, and the replay code must reproduce the run exactly.
 import { TUTORIAL } from '../src/sim/levels.js'
 import { Session } from '../src/sim/session.js'
-import { step, ACT, createState, gunSphere } from '../src/sim/sim.js'
+import { step, ACT, createState, gunSphere, WEAPONS, BT_DRAIN, BT_REGEN } from '../src/sim/sim.js'
 import { encodeReplay, decodeReplay } from '../src/sim/codec.js'
 
 const S = new Session(TUTORIAL)
@@ -72,6 +72,31 @@ for (let i = 0; i < 70; i++) {
 }
 y = 0
 expect('rail kill', kinds().GRIND >= 1)
+
+// reload: the key starts it, the magazine fills from the spare rounds when it ends
+tick(0, 30)
+const w0 = { ...S.player.weapon }
+tick(ACT.RELOAD)
+const reloading = S.player.weapon.rl > 0
+tick(0, WEAPONS[w0.type].reload + 2)
+const w1 = S.player.weapon
+expect(`reload (${w0.ammo}+${w0.res} -> ${w1.ammo}+${w1.res})`, reloading && w0.ammo < WEAPONS[w0.type].ammo && w1.ammo === Math.min(WEAPONS[w0.type].ammo, w0.ammo + w0.res) && w1.ammo + w1.res === w0.ammo + w0.res)
+
+// bullet time drains while on and refills when off
+const bt0 = S.state.bt
+for (let i = 0; i < 20; i++) tick(ACT.SLOW)
+const bt1 = S.state.bt
+tick(0, 30)
+expect(`bullet time meter (${bt0} -> ${bt1} -> ${S.state.bt})`, bt1 === Math.max(0, bt0 - 20 * BT_DRAIN) && S.state.bt === bt1 + 30 * BT_REGEN)
+
+// drone: jump up beside it and kick it out of the air, away from walls; it crashes
+x = 8; z = -18; yaw = Math.PI / 2; pitch = 0.4
+tick(0, 20)
+y = 1.0
+tick(ACT.KICK)
+y = 0
+tick(0, 120)
+expect('drone kicked down (CRASH)', kinds().CRASH === 1)
 console.log('  events:', log.join(' | '))
 
 const s = S.state

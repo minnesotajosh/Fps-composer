@@ -108,6 +108,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tstate.frozen { color: var(--accent-2); } .tstate.rewind { color: #8a3ffc; } .tstate.ff { color: var(--gold); }
 .clock { font: 600 12px var(--mono); color: var(--dim); margin-top: 4px; text-shadow: var(--hs); }
 .clock b { color: var(--ink); }
+.bt { display: flex; align-items: center; gap: 8px; justify-content: center; margin-top: 8px; font: 700 10px var(--mono); letter-spacing: 0.14em; color: var(--dim); text-shadow: var(--hs); }
+.bt-bar { width: 150px; height: 5px; background: rgba(21, 23, 28, 0.12); }
+.bt-bar i { display: block; height: 100%; width: 100%; background: var(--ink); transform-origin: left; }
+.bt.ready .bt-bar i { background: var(--accent); }
+.bt.on { color: var(--accent); }
+.bt.on .bt-bar i { background: var(--accent); animation: blink 0.6s infinite; }
+.bt.low .bt-bar i { background: rgba(21, 23, 28, 0.35); }
+.tstate.slow { color: var(--accent); }
+.ammo .res { font: 700 13px var(--mono); color: var(--ink); margin-left: 8px; text-shadow: var(--hs); align-self: center; }
+.ammo .rl { display: inline-block; width: 70px; height: 4px; background: rgba(21, 23, 28, 0.15); margin-right: 8px; align-self: center; }
+.ammo .rl i { display: block; height: 100%; background: var(--ink); }
 .hud-tr { position: absolute; right: 24px; top: 16px; text-align: right; }
 .score { font: 900 40px var(--mono); color: var(--ink); line-height: 1; text-shadow: var(--hs); font-variant-numeric: tabular-nums; }
 .combo { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; height: 18px; }

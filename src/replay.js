@@ -1,6 +1,6 @@
 // Replay viewer: re-simulates the final timeline at full speed, with a director camera
 // that cuts to slow-motion kill shots. The same view feeds the video recorder.
-import { createState, step, DT, TPS, eyeOf } from './sim/sim.js'
+import { createState, step, DT, TPS, ACT, WEAPONS, eyeOf } from './sim/sim.js'
 import { ENEMY_COLORS } from './render/models.js'
 
 export const CAMS = ['director', 'fp', 'chase', 'orbit']
@@ -88,6 +88,10 @@ export class ReplayView {
     }
     let rate = this.paused ? 0 : this.speed
     if (this.slow > 0) { this.slow -= dt; rate *= 0.3 }
+    // bullet time in the run plays back in slow motion too
+    const btOn = this.player && this.player.act & ACT.SLOW ? 1 : 0
+    this.btK = (this.btK || 0) + (btOn - (this.btK || 0)) * Math.min(1, dt * 8)
+    rate *= 1 - 0.65 * this.btK
     if (this.shot) { this.shot.t -= dt; if (this.shot.t <= 0) this.shot = null }
 
     this.accum += dt * rate
@@ -131,9 +135,10 @@ export class ReplayView {
         renderer.lookAt(Math.cos(this.orbitA) * R, 10, Math.sin(this.orbitA) * R, px, 1, pz)
       }
       const held = p.weapon ? p.weapon.type : null
+      renderer.vm.reloadK = p.weapon && p.weapon.rl > 0 ? 1 - p.weapon.rl / WEAPONS[p.weapon.type].reload : 0
       renderer.updateViewModel(dt, held, Math.hypot(p.x - p.px, p.z - p.pz) > 0.001, !!fp)
     }
-    renderer.render({ pause: this.paused ? 0.6 : 0, ff: 0, rewind: 0, dead: 0 }, !!fp)
+    renderer.render({ pause: this.paused ? 0.6 : this.btK * 0.4, ff: 0, rewind: 0, dead: 0 }, !!fp)
     this.app.ui.replayHud(this)
   }
 

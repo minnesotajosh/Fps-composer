@@ -6,7 +6,7 @@ import { qPos, dqPos, qYaw, dqYaw, qPitch, dqPitch } from './dmath.js'
 import { LEVELS, TUTORIAL } from './levels.js'
 const ALL = [...LEVELS, TUTORIAL]
 
-const MAGIC = 'PX2' // PX1 codes predate jumping, kicks and rails and no longer re-simulate
+const MAGIC = 'PX3' // older codes predate reloads, bullet time and drones and no longer re-simulate
 
 class W {
   constructor() { this.b = new Uint8Array(4096); this.n = 0 }
@@ -58,6 +58,7 @@ export async function encodeReplay({ levelId, tracks, endTick, score, chargesUse
     w.uv(len)
     w.uv(t.weapon ? WEAPON_IDS.indexOf(t.weapon.type) + 1 : 0)
     w.uv(t.weapon ? t.weapon.ammo : 0)
+    w.uv(t.weapon ? t.weapon.res ?? 0 : 0)
     for (let f = 0; f < FIELDS; f++) {
       let prev = 0
       for (let i = 0; i < len; i++) {
@@ -82,7 +83,7 @@ export async function encodeReplay({ levelId, tracks, endTick, score, chargesUse
 
 export async function decodeReplay(code) {
   code = code.trim().replace(/^.*[#?&]replay=/, '')
-  if (code.startsWith('PX1.')) throw new Error('This replay is from an older version of the game')
+  if (/^PX[12]\./.test(code)) throw new Error('This replay is from an older version of the game')
   if (!code.startsWith(MAGIC + '.')) throw new Error('Not a replay code')
   const raw = await pipe(unb64url(code.slice(MAGIC.length + 1)), new DecompressionStream('deflate-raw'))
   const r = new R(raw)
@@ -96,7 +97,7 @@ export async function decodeReplay(code) {
   if (nt > 64 || endTick > 60 * 60 * 30) throw new Error('Replay too large')
   const tracks = []
   for (let k = 0; k < nt; k++) {
-    const spawnTick = r.uv(), len = r.uv(), wid = r.uv(), ammo = r.uv()
+    const spawnTick = r.uv(), len = r.uv(), wid = r.uv(), ammo = r.uv(), res = r.uv()
     const data = new Int32Array(Math.max(1, len) * FIELDS)
     for (let f = 0; f < FIELDS; f++) {
       let prev = 0
@@ -109,7 +110,7 @@ export async function decodeReplay(code) {
         prev = v
       }
     }
-    tracks.push({ spawnTick, len, data, weapon: wid ? { type: WEAPON_IDS[wid - 1], ammo } : null, kind: k === 0 ? 'player' : 'echo' })
+    tracks.push({ spawnTick, len, data, weapon: wid ? { type: WEAPON_IDS[wid - 1], ammo, res } : null, kind: k === 0 ? 'player' : 'echo' })
   }
   const ghosts = []
   if (r.i < raw.length) {

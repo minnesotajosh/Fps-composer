@@ -2,7 +2,8 @@
 
 A time-travel first-person shooter for **OpenGame Game Jam #1** (Shooter & survival track).
 
-Time moves only when you move. One key **stops** time and opens a director's slider: drag it
+The world runs in real time. **Bullet time** (E) slows it right down while you slow much less; its meter
+refills slowly on its own and quickly with every kill. One key **stops** time and opens a director's slider: drag it
 back to rewind, forward again up to the moment you stopped, look around and aim, then resume.
 Resuming from an earlier moment costs one of the level's limited rewind charges. Every stop leaves
 a **ghost**, a see-through copy of you frozen where you stopped. You go for the highest score through
@@ -44,16 +45,33 @@ move and closes as you aim.
 | Right click (hold) | Aim (zoom) |
 | F | Kick |
 | G / middle click | Throw your weapon (kills on hit) |
-| E | Swap for a weapon on the floor |
+| R | Reload (an empty magazine also reloads when you pull the trigger) |
+| E / mouse 4 | Bullet time on / off |
+| X | Swap for a weapon on the floor |
 | Q | Stop / resume time |
 | While stopped: drag slider, A/D, Home/End | Move through time, from the level start up to where you stopped |
 | While stopped: drag the view | Look around and aim |
 | Esc | Pause menu |
 
-Every key can be changed under Settings → Keyboard.
+Every key can be changed under Settings → Keyboard. Saves from before bullet time had swap on E;
+they move it to X on load.
 
 The layout follows common PC shooter defaults (Space jump, Shift sprint, crouch to slide, F for
 melee). Crouch is C rather than Ctrl because a browser game cannot stop Ctrl+W from closing the tab.
+
+## Guns, bullet time and drones
+
+Guns have a magazine and spare rounds (pistol 8 + 16, shotgun 4 + 8, rifle 5 + 10). A gun an
+enemy drops carries half a magazine and one spare. With no rounds left at all, throw it.
+
+Bullet time slows the world to 0.14× and you to 0.45×, so you move about three times as fast as
+everything else. A full meter lasts about five real seconds; it refills from empty in about 17
+seconds of play, and each kill adds a fifth of it. The meter lives in the simulation, so
+replays show bullet time as slow motion.
+
+Drones fly at head height and above over low cover, and shoot from the air. Shooting one down
+is an AIRSHOT. Jump and kick one out of the air and it CRASHES when it hits the floor (or slams
+into a wall).
 
 ## Scoring
 
