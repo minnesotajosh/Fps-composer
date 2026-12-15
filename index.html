@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Paradox Shift</title>
-  <meta name="description" content="A time-travel FPS. Freeze, rewind and fast-forward a firefight, fight beside echoes of yourself, and share the perfect run." />
+  <meta name="description" content="A time-travel FPS: time moves only when you move. Stop it, scrub it like a film, kick, slide and grind through a firefight, and share the perfect run." />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
@@ -41,10 +41,11 @@
     </div>
     <div class="hud-bc"><canvas id="timeline" width="640" height="36"></canvas></div>
     <div class="hud-bl" id="keys">
-      <span><kbd>Q</kbd> stop time</span><span><kbd>Space</kbd> jump</span><span><kbd>C</kbd> slide</span><span><kbd>F</kbd> kick</span>
+
     </div>
   </div>
 
+  <div id="title" class="screen"></div>
   <div id="menu" class="screen"></div>
   <div id="results" class="screen"></div>
   <div id="pause" class="screen"></div>
@@ -56,7 +57,7 @@
       <div id="dirTrack" class="dir-track"><div class="dir-fill"></div><div class="dir-future"></div><div class="dir-marks"></div><div class="dir-handle"></div></div>
       <span id="dirTime" class="dir-time"></span>
     </div>
-    <div class="dir-help">Drag the slider to move through time · drag the view to look and aim · <kbd>Q</kbd> resume · <kbd>A</kbd><kbd>D</kbd> step</div>
+    <div class="dir-help">Drag the slider to move through time · drag the view to look and aim · <span id="dirKeys"><kbd>Q</kbd> resume · <kbd>A</kbd><kbd>D</kbd> step</span></div>
   </div>
   <div id="replayUi" class="hidden"></div>
   <div id="modal" class="screen"></div>

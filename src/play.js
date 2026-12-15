@@ -5,6 +5,7 @@ import { Session } from './sim/session.js'
 import { ACT, DT, TPS, EYE, EYE_LOW, GRAV, finalScore } from './sim/sim.js'
 import { pushOutAbove, groundAt } from './sim/dmath.js'
 import { Tutorial } from './tutorial.js'
+import { keyFor } from './bindings.js'
 
 const SPEED = 4.6
 const SPRINT = 6.8
@@ -63,14 +64,14 @@ export class Play {
     if (this.introT > 0) { this.introT -= dt; if (this.introT <= 0 && this.mode === 'play') ui.hud.banner(null) }
     if (this.hintQ.length) {
       this.hintT -= dt
-      if (this.hintT <= 0) { ui.hud.hint(this.hintQ.shift()); this.hintT = 6 }
+      if (this.hintT <= 0) { ui.hud.hint(this.hintQ.shift().replace(/\{(\w+)\}/g, (_, id) => keyFor(id))); this.hintT = 6 }
     } else if (this.hintT > -999) {
       this.hintT -= dt
       if (this.hintT < -0.1) { ui.hud.hint(null); this.hintT = -1000 }
     }
 
     if (this.mode === 'play' || this.mode === 'frozen') {
-      const look = LOOK * (1 - this.aim * 0.45)
+      const look = LOOK * (1 + ((this.app.save.settings.adsSens ?? 0.6) - 1) * this.aim)
       this.ctrl.yaw -= mx * look
       this.ctrl.pitch = Math.max(-1.45, Math.min(1.45, this.ctrl.pitch - my * look))
       renderer.vm.swayX = Math.max(-0.04, Math.min(0.04, renderer.vm.swayX - mx * 0.00012))
@@ -104,7 +105,7 @@ export class Play {
     const bob = moving ? Math.sin(renderer.vm.bob) * 0.03 : 0
     const strafe = -(this.ctrl.vx * Math.cos(this.ctrl.yaw) - this.ctrl.vz * Math.sin(this.ctrl.yaw)) / SPEED
     this.camRoll += (strafe * 0.02 - this.camRoll) * k
-    const aimOn = this.mode === 'play' && (this.app.input.buttons & 4) !== 0
+    const aimOn = this.mode === 'play' && this.app.input.act('aim')
     this.aim += ((aimOn ? 1 : 0) - this.aim) * (1 - Math.exp(-dt * 14))
     renderer.zoom = this.aim
     const slideRoll = this.ctrl.slideT > 0 ? 0.06 : 0
@@ -122,23 +123,20 @@ export class Play {
     const { input } = this.app
     const c = this.ctrl
 
-    if (input.hit('KeyQ')) { this.freeze(false); return }
+    if (input.actHit('stop')) { this.freeze(false); return }
 
-    for (const b of input.clicks) {
-      if (b === 0) this.latched |= ACT.FIRE
-      if (b === 1) this.latched |= ACT.THROW
-    }
-    if (input.hit('KeyE')) this.latched |= ACT.PICK
-    if (input.hit('KeyG')) this.latched |= ACT.THROW
-    if (input.hit('KeyF', 'KeyV')) this.latched |= ACT.KICK
+    if (input.actHit('fire')) { this.latched |= ACT.FIRE; this.app.ui.hud.recoil() }
+    if (input.actHit('throw')) this.latched |= ACT.THROW
+    if (input.actHit('interact')) this.latched |= ACT.PICK
+    if (input.actHit('kick')) this.latched |= ACT.KICK
     if (this.latched) this.actionT = 0.14
 
     let fw = 0, st = 0
-    if (input.down('KeyW', 'ArrowUp')) fw += 1
-    if (input.down('KeyS', 'ArrowDown')) fw -= 1
-    if (input.down('KeyD', 'ArrowRight')) st += 1
-    if (input.down('KeyA', 'ArrowLeft')) st -= 1
-    this.move(dt, fw, st, input.hit('Space'), input.hit('KeyC', 'ControlLeft'), input.down('KeyC', 'ControlLeft'), input.down('ShiftLeft', 'ShiftRight'))
+    if (input.act('forward')) fw += 1
+    if (input.act('back')) fw -= 1
+    if (input.act('right')) st += 1
+    if (input.act('left')) st -= 1
+    this.move(dt, fw, st, input.actHit('jump'), input.actHit('crouch'), input.act('crouch'), input.act('sprint'))
 
     // time flows with motion, a little with looking, briefly with every action
     this.actionT = Math.max(0, this.actionT - dt)
@@ -320,9 +318,9 @@ export class Play {
   updateFrozen(dt) {
     const { input } = this.app
     const d = this.dir
-    const big = input.down('ShiftLeft', 'ShiftRight') ? 60 : 6
-    if (input.hit('ArrowLeft', 'KeyA', 'Comma')) this.setCursor(d.cursor - big)
-    if (input.hit('ArrowRight', 'KeyD', 'Period')) this.setCursor(d.cursor + big)
+    const big = input.act('sprint') ? 60 : 6
+    if (input.actHit('left') || input.hit('ArrowLeft', 'Comma')) this.setCursor(d.cursor - big)
+    if (input.actHit('right') || input.hit('ArrowRight', 'Period')) this.setCursor(d.cursor + big)
     if (input.hit('Home')) this.setCursor(0)
     if (input.hit('End')) this.setCursor(d.stopTick)
   }

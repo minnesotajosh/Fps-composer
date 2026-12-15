@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { makeHumanoid, makeGun, blobTexture, gridTexture, ENEMY_COLORS } from './models.js'
+import { makeHumanoid, makeGun, makeHand, blobTexture, gridTexture, ENEMY_COLORS } from './models.js'
 import { rayWalls } from '../sim/dmath.js'
 import { ENEMY, EYE } from '../sim/sim.js'
 
@@ -29,15 +29,15 @@ void main(){
     col *= vec3(1.08, 1.0, 0.9);
   }
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(col, vec3(lum) * vec3(0.72, 1.0, 1.12) + vec3(0.0, 0.01, 0.025), uPause * 0.82);
-  vec3 rw = vec3(lum * 1.15, lum * 0.55, lum * 1.25) + vec3(0.04, 0.0, 0.06);
+  col = mix(col, vec3(lum) * vec3(0.86, 0.97, 1.02), uPause * 0.75);
+  vec3 rw = vec3(lum * 0.78, lum * 1.0, lum * 1.02);
   col = mix(col, rw, uRewind * 0.7);
-  col += uRewind * 0.05 * sin(vUv.y * uRes.y * 1.4 + uTime * 50.0);
-  col = mix(col, vec3(lum * 1.2, lum * 0.18, lum * 0.15), uDead * 0.85);
-  col += vec3(1.0, 0.25, 0.15) * uHit * 0.25 * smoothstep(0.2, 0.75, r);
-  col += uFlash * 0.25;
-  col *= 1.0 - smoothstep(0.45, 0.95, r) * (0.55 + uPause * 0.25 + uRewind * 0.3);
-  col += (hash(vUv * uRes + uTime) - 0.5) * (0.025 + uRewind * 0.06);
+  col -= uRewind * 0.03 * (0.5 + 0.5 * sin(vUv.y * uRes.y * 1.4 + uTime * 50.0));
+  col = mix(col, vec3(lum * 1.05, lum * 0.32, lum * 0.3), uDead * 0.8);
+  col = mix(col, vec3(0.9, 0.12, 0.1), uHit * 0.3 * smoothstep(0.25, 0.8, r));
+  col += uFlash * 0.12;
+  col *= 1.0 - smoothstep(0.55, 1.05, r) * (0.22 + uPause * 0.18 + uRewind * 0.25);
+  col += (hash(vUv * uRes + uTime) - 0.5) * (0.012 + uRewind * 0.04);
   gl_FragColor = vec4(max(col, 0.0), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -48,46 +48,53 @@ export class Renderer {
     this.canvas = canvas
     const r = (this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }))
     r.autoClear = false
-    r.toneMapping = THREE.ACESFilmicToneMapping
-    r.toneMappingExposure = 1.05
+    r.toneMapping = THREE.NeutralToneMapping
+    r.toneMappingExposure = 1.0
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5)
     r.setPixelRatio(this.pixelRatio)
 
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color(0x15122a)
-    this.scene.fog = new THREE.Fog(0x15122a, 18, 70)
+    this.scene.background = new THREE.Color(0xe6e8ec)
+    this.scene.fog = new THREE.Fog(0xe6e8ec, 26, 95)
     this.camera = new THREE.PerspectiveCamera(78, 1, 0.05, 200)
     this.camera.rotation.order = 'YXZ'
 
-    this.scene.add(new THREE.HemisphereLight(0x9db0ff, 0x2a1f3a, 1.25))
-    const sun = new THREE.DirectionalLight(0xffc9a0, 1.6)
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa0ab, 2.1))
+    const sun = new THREE.DirectionalLight(0xffffff, 1.25)
     sun.position.set(-8, 14, 6)
     this.scene.add(sun)
-    this.flash = new THREE.PointLight(0xffd0a0, 0, 9, 2)
+    this.flash = new THREE.PointLight(0xffe2c0, 0, 9, 2)
     this.scene.add(this.flash)
     this.scene.add(this.makeSky())
 
     // first-person view model, drawn over the world
     this.vmScene = new THREE.Scene()
-    this.vmScene.add(new THREE.HemisphereLight(0xbfd0ff, 0x30243a, 1.6))
+    this.vmScene.add(new THREE.HemisphereLight(0xffffff, 0x8a909c, 2.2))
     const vl = new THREE.DirectionalLight(0xffd8b0, 1.4)
     vl.position.set(1, 2, 1)
     this.vmScene.add(vl)
     this.vmCamera = new THREE.PerspectiveCamera(60, 1, 0.01, 10)
-    this.vmMat = new THREE.MeshStandardMaterial({ color: 0x9c98c4, roughness: 0.45, metalness: 0.25, flatShading: true })
-    this.vmAccent = new THREE.MeshStandardMaterial({ color: 0x7df9ff, emissive: 0x2fbfff, emissiveIntensity: 0.6, flatShading: true })
+    this.vmMat = new THREE.MeshStandardMaterial({ color: 0x6b717b, roughness: 0.5, metalness: 0.1, flatShading: true })
+    this.vmAccent = new THREE.MeshStandardMaterial({ color: 0x19c3c3, emissive: 0x0aa3a8, emissiveIntensity: 0.55, flatShading: true })
+    this.gloveMat = new THREE.MeshStandardMaterial({ color: 0x7c828c, roughness: 0.7, flatShading: true })
+    this.sleeveMat = new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.9, flatShading: true })
     this.vmGuns = {}
     for (const t of ['pistol', 'shotgun', 'rifle']) {
-      const g = makeGun(t, this.vmMat)
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, t === 'pistol' ? 0.2 : 0.5), this.vmAccent)
-      strip.position.set(0.04, 0.05, t === 'pistol' ? -0.05 : -0.2)
-      g.add(strip)
+      const g = makeGun(t, this.vmMat, this.vmAccent)
+      g.add(makeHand(this.gloveMat, this.sleeveMat))
+      if (t !== 'pistol') {
+        // the other hand on the pump or handguard
+        const lh = makeHand(this.gloveMat, this.sleeveMat, true)
+        lh.position.set(-0.07, -0.05, t === 'shotgun' ? -0.36 : -0.27)
+        lh.rotation.set(0.1, -0.5, 0.25)
+        g.add(lh)
+      }
       g.visible = false
       this.vmScene.add(g)
       this.vmGuns[t] = g
     }
-    const fistMat = new THREE.MeshStandardMaterial({ color: 0x8f8ab8, roughness: 0.6, flatShading: true })
-    this.fist = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.16), fistMat)
+    const fistMat = this.gloveMat
+    this.fist = makeHand(this.gloveMat, this.sleeveMat, true)
     this.vmScene.add(this.fist)
     // the kicking boot, swung up from below the view
     this.boot = new THREE.Group()
@@ -103,8 +110,8 @@ export class Renderer {
     this.vm = { kick: 0, punch: 0, swayX: 0, swayY: 0, bob: 0, type: null, throwT: 0, pick: 0, kickT: 0 }
     this.zoom = 0
     this.baseFov = 78
-    this.railMat = new THREE.MeshStandardMaterial({ color: 0x7df9ff, emissive: 0x2fbfff, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.6 })
-    this.postMat = new THREE.MeshStandardMaterial({ color: 0x3a3352, roughness: 0.6, metalness: 0.3, flatShading: true })
+    this.railMat = new THREE.MeshStandardMaterial({ color: 0x19c3c3, emissive: 0x0aa3a8, emissiveIntensity: 0.7, roughness: 0.3, metalness: 0.5 })
+    this.postMat = new THREE.MeshStandardMaterial({ color: 0xb9bec6, roughness: 0.6, metalness: 0.2, flatShading: true })
 
     // post
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })
@@ -122,25 +129,26 @@ export class Renderer {
     this.blobTex = blobTexture()
     this.blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
     this.blobMat = new THREE.MeshBasicMaterial({ map: this.blobTex, transparent: true, depthWrite: false })
-    this.gunMat = new THREE.MeshStandardMaterial({ color: 0x24232e, roughness: 0.4, metalness: 0.5, flatShading: true })
-    this.pickMat = new THREE.MeshStandardMaterial({ color: 0xf2f0ff, emissive: 0x9fdfff, emissiveIntensity: 0.35, roughness: 0.3, flatShading: true })
-    this.ringMat = new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
+    this.gunMat = new THREE.MeshStandardMaterial({ color: 0x2b2e34, roughness: 0.4, metalness: 0.5, flatShading: true })
+    this.pickMat = new THREE.MeshStandardMaterial({ color: 0x46505e, emissive: 0x0aa3a8, emissiveIntensity: 0.22, roughness: 0.35, metalness: 0.3, flatShading: true })
+    this.ringMat = new THREE.MeshBasicMaterial({ color: 0x14b4b8, transparent: true, opacity: 0.7, depthWrite: false })
     this.enemyMats = {}
     for (const [t, c] of Object.entries(ENEMY_COLORS)) {
       this.enemyMats[t] = {
-        body: new THREE.MeshStandardMaterial({ color: 0x2a2233, emissive: c, emissiveIntensity: 0.22, roughness: 0.55, flatShading: true }),
-        head: new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.3, roughness: 0.3, flatShading: true }),
+        body: new THREE.MeshStandardMaterial({ color: 0x4a4f58, roughness: 0.5, metalness: 0.1, flatShading: true }),
+        joint: new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.7, flatShading: true }),
+        head: new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.9, roughness: 0.3, flatShading: true }),
       }
     }
-    this.echoMat = new THREE.MeshBasicMaterial({ color: 0x55e6ff, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false })
-    this.echoHead = new THREE.MeshBasicMaterial({ color: 0xaaf6ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false })
-    this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false })
-    this.ghostHead = new THREE.MeshBasicMaterial({ color: 0xe6f8ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })
+    this.echoMat = new THREE.MeshBasicMaterial({ color: 0x14b4b8, transparent: true, opacity: 0.32, depthWrite: false })
+    this.echoHead = new THREE.MeshBasicMaterial({ color: 0x0a9fa4, transparent: true, opacity: 0.6, depthWrite: false })
+    this.ghostMat = new THREE.MeshBasicMaterial({ color: 0x5f8fa6, transparent: true, opacity: 0.2, depthWrite: false })
+    this.ghostHead = new THREE.MeshBasicMaterial({ color: 0x14b4b8, transparent: true, opacity: 0.45, depthWrite: false })
     this.ghostGroup = new THREE.Group()
     this.scene.add(this.ghostGroup)
     this.ghostKey = ''
-    this.selfMat = new THREE.MeshStandardMaterial({ color: 0xe8ecff, emissive: 0x5fd8ff, emissiveIntensity: 0.25, roughness: 0.5, flatShading: true })
-    this.selfHead = new THREE.MeshStandardMaterial({ color: 0x7df9ff, emissive: 0x7df9ff, emissiveIntensity: 1.2, flatShading: true })
+    this.selfMat = new THREE.MeshStandardMaterial({ color: 0xf2f3f5, roughness: 0.6, flatShading: true })
+    this.selfHead = new THREE.MeshStandardMaterial({ color: 0x14b4b8, emissive: 0x0aa3a8, emissiveIntensity: 0.8, flatShading: true })
 
     this.initBullets()
     this.initShards()
@@ -166,9 +174,9 @@ export class Renderer {
       uniforms: {},
       vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
       fragmentShader: `varying vec3 vP; void main(){ float h = normalize(vP).y;
-        vec3 top = vec3(0.04,0.035,0.11), mid = vec3(0.32,0.12,0.30), hor = vec3(0.95,0.42,0.28);
-        vec3 c = mix(hor, mid, smoothstep(-0.02, 0.18, h)); c = mix(c, top, smoothstep(0.15, 0.7, h));
-        c = mix(c, vec3(0.08,0.07,0.16), smoothstep(0.0, -0.2, h));
+        vec3 top = vec3(0.95,0.96,0.97), hor = vec3(0.86,0.875,0.9);
+        vec3 c = mix(hor, top, smoothstep(0.0, 0.5, h));
+        c = mix(c, vec3(0.8,0.815,0.84), smoothstep(0.0, -0.2, h));
         gl_FragColor = vec4(c, 1.0); }`,
     })
     const m = new THREE.Mesh(geo, mat)
@@ -181,14 +189,14 @@ export class Renderer {
   initBullets() {
     const geo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).rotateX(Math.PI / 2)
     const mk = (c) => {
-      const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }), MAX_BULLETS)
+      const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false }), MAX_BULLETS)
       m.frustumCulled = false
       m.count = 0
       this.scene.add(m)
       return m
     }
-    this.bulletP = mk(0x7df9ff)
-    this.bulletE = mk(0xff5a2e)
+    this.bulletP = mk(0x0fb0b4)
+    this.bulletE = mk(0xff4d2e)
     const hg = new THREE.IcosahedronGeometry(1, 0)
     const mkh = (c) => {
       const m = new THREE.InstancedMesh(hg, new THREE.MeshBasicMaterial({ color: c }), MAX_BULLETS)
@@ -197,8 +205,8 @@ export class Renderer {
       this.scene.add(m)
       return m
     }
-    this.headP = mkh(0xe8fdff)
-    this.headE = mkh(0xffe0c0)
+    this.headP = mkh(0x066f73)
+    this.headE = mkh(0xb32a10)
     this._m = new THREE.Matrix4()
     this._q = new THREE.Quaternion()
     this._v = new THREE.Vector3()
@@ -208,7 +216,7 @@ export class Renderer {
 
   initShards() {
     const geo = new THREE.TetrahedronGeometry(1, 0)
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5, flatShading: true, roughness: 0.4 })
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.12, flatShading: true, roughness: 0.4 })
     this.shardMesh = new THREE.InstancedMesh(geo, mat, MAX_SHARDS)
     this.shardMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_SHARDS * 3), 3)
     this.shardMesh.frustumCulled = false
@@ -223,7 +231,7 @@ export class Renderer {
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3))
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 6), 3))
     geo.setDrawRange(0, 0)
-    this.lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }))
+    this.lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false }))
     this.lines.frustumCulled = false
     this.scene.add(this.lines)
     this.lineN = 0
@@ -264,17 +272,17 @@ export class Renderer {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(w + 40, d + 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0.05 }))
     g.add(floor)
     const mats = {
-      outer: new THREE.MeshStandardMaterial({ color: 0x8f88b8, roughness: 0.8, flatShading: true }),
-      pillar: new THREE.MeshStandardMaterial({ color: 0xd8d2f0, roughness: 0.6, flatShading: true }),
-      crate: new THREE.MeshStandardMaterial({ color: 0x4a3f6b, roughness: 0.7, flatShading: true }),
-      table: new THREE.MeshStandardMaterial({ color: 0x3a3352, roughness: 0.5, metalness: 0.2, flatShading: true }),
-      wall: new THREE.MeshStandardMaterial({ color: 0xbdb5e0, roughness: 0.7, flatShading: true }),
+      outer: new THREE.MeshStandardMaterial({ color: 0xeff1f4, roughness: 0.9, flatShading: true }),
+      pillar: new THREE.MeshStandardMaterial({ color: 0xfafbfc, roughness: 0.7, flatShading: true }),
+      crate: new THREE.MeshStandardMaterial({ color: 0xd6dae0, roughness: 0.8, flatShading: true }),
+      table: new THREE.MeshStandardMaterial({ color: 0xbfc5cd, roughness: 0.5, metalness: 0.1, flatShading: true }),
+      wall: new THREE.MeshStandardMaterial({ color: 0xe9ecf0, roughness: 0.8, flatShading: true }),
     }
     // cheap contact darkening near the floor and a soft top light on every level surface
     for (const m of Object.values(mats)) {
       m.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;')
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 1.4, vWY)) * (1.0 + 0.12 * smoothstep(2.0, 5.0, vWY));')
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb *= mix(0.7, 1.0, smoothstep(0.0, 1.2, vWY)) * (1.0 + 0.04 * smoothstep(2.0, 5.0, vWY));')
       }
     }
     const edgePos = []
@@ -307,9 +315,9 @@ export class Renderer {
     }
     const eg = new THREE.BufferGeometry()
     eg.setAttribute('position', new THREE.Float32BufferAttribute(edgePos.concat(trim), 3))
-    g.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x7de3ff, transparent: true, opacity: 0.45 })))
+    g.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x23262c, transparent: true, opacity: 0.3 })))
     // distant monoliths to give the horizon a shape
-    const mono = new THREE.MeshStandardMaterial({ color: 0x1c1834, roughness: 1, flatShading: true })
+    const mono = new THREE.MeshStandardMaterial({ color: 0xd3d7dd, roughness: 1, flatShading: true })
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2 + 0.3
       const dist = 55 + (i % 3) * 12
@@ -334,7 +342,7 @@ export class Renderer {
         p.position.set(r.x0 + dx * t, r.y / 2, r.z0 + dz * t)
         g.add(p)
       }
-      const glow = new THREE.Mesh(this.blobGeo, new THREE.MeshBasicMaterial({ color: 0x2fbfff, transparent: true, opacity: 0.18, depthWrite: false }))
+      const glow = new THREE.Mesh(this.blobGeo, new THREE.MeshBasicMaterial({ color: 0x14b4b8, transparent: true, opacity: 0.12, depthWrite: false }))
       glow.scale.set(Math.abs(dx) + 0.8, 1, Math.abs(dz) + 0.8)
       glow.position.set(bar.position.x, 0.012, bar.position.z)
       g.add(glow)
@@ -374,7 +382,7 @@ export class Renderer {
     let o = this.enemyObjs.get(e.id)
     if (!o) {
       const m = this.enemyMats[e.type]
-      o = makeHumanoid(m.body, m.head, ENEMY[e.type].weapon, this.gunMat)
+      o = makeHumanoid(m.body, m.head, ENEMY[e.type].weapon, this.gunMat, m.joint)
       o.root.rotation.order = 'YXZ'
       if (e.type === 'rusher') { o.root.scale.setScalar(0.92) }
       if (e.type === 'sniper') { o.head.scale.set(0.8, 1.35, 0.8) }
@@ -385,7 +393,7 @@ export class Renderer {
       this.dynamic.add(o.root)
       const lg = new THREE.BufferGeometry()
       lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3))
-      o.laser = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: e.type === 'sniper' ? 0xff40ff : 0xff3020, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }))
+      o.laser = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: e.type === 'sniper' ? 0x8a3ffc : 0xff3020, transparent: true, opacity: 0, depthWrite: false }))
       o.laser.frustumCulled = false
       this.dynamic.add(o.laser)
       o.spawnT = 0
@@ -408,14 +416,14 @@ export class Renderer {
 
   setHeldGun(o, type, mat) {
     if (o.gunType === type) return
-    if (o.gun) o.armR.remove(o.gun)
+    if (o.gun) o.grip.remove(o.gun)
     o.gun = null
     o.gunType = type
     if (type) {
       o.gun = makeGun(type, mat)
       o.gun.rotation.x = Math.PI / 2
-      o.gun.position.set(0, -0.62, 0.05)
-      o.armR.add(o.gun)
+      o.gun.position.set(0, 0, 0.03)
+      o.grip.add(o.gun)
     }
   }
 
@@ -442,6 +450,9 @@ export class Renderer {
       const amp = moving ? (e.type === 'rusher' ? 0.75 : 0.5) : 0.04
       o.legL.rotation.x = Math.sin(ph) * amp
       o.legR.rotation.x = -Math.sin(ph) * amp
+      o.kneeL.rotation.x = Math.max(0, Math.sin(ph)) * amp * 1.5 + 0.05
+      o.kneeR.rotation.x = Math.max(0, -Math.sin(ph)) * amp * 1.5 + 0.05
+      o.elbowL.rotation.x = -0.35; o.elbowR.rotation.x = -0.15
       o.hips.position.y = 0.95 + Math.abs(Math.cos(ph)) * 0.05 * (moving ? 1 : 0)
       o.hips.rotation.z = Math.sin(this.time * 1.7 + e.id) * 0.02
       // tumbling in the air, flat on the back after landing (getting up near the end)
@@ -451,6 +462,7 @@ export class Renderer {
         o.armL.rotation.x = -2.4 + Math.sin(this.time * 18) * 0.4
         o.armR.rotation.x = -2.4 - Math.sin(this.time * 18) * 0.4
         o.legL.rotation.x = 0.6; o.legR.rotation.x = -0.3
+        o.kneeL.rotation.x = 1.1; o.kneeR.rotation.x = 0.5
       } else if (lying) {
         o.hips.rotation.x = 0
         o.armL.rotation.x = -2.8; o.armR.rotation.x = -2.6
@@ -615,29 +627,29 @@ export class Renderer {
     switch (ev.t) {
       case 'kill': {
         const col = ENEMY_COLORS[ev.etype]
-        this.burst(ev.x, 1.25, ev.z, col, 46, 3.2, [ev.dx, ev.dy || 0, ev.dz], 0.11)
-        this.burst(ev.x, 1.7, ev.z, 0xffffff, 10, 2.2, [ev.dx, 0.3, ev.dz], 0.06)
+        this.burst(ev.x, 1.25 + (ev.y || 0), ev.z, col, 46, 3.2, [ev.dx, ev.dy || 0, ev.dz], 0.11)
+        this.burst(ev.x, 1.7 + (ev.y || 0), ev.z, 0x2a2d33, 18, 2.4, [ev.dx, 0.3, ev.dz], 0.07)
         this.fx.flash = Math.max(this.fx.flash, 0.25)
         this.fx.shake = Math.max(this.fx.shake, 0.18)
         break
       }
       case 'actorDie':
-        this.burst(ev.x, 1.2, ev.z, ev.kind === 'echo' ? 0x55e6ff : 0xffffff, 40, 3, [ev.dx, 0, ev.dz])
+        this.burst(ev.x, 1.2 + (ev.y || 0), ev.z, ev.kind === 'echo' ? 0x14b4b8 : 0x2a2d33, 40, 3, [ev.dx, 0, ev.dz])
         break
       case 'spark':
-        this.burst(ev.x, ev.y, ev.z, ev.team === 'p' ? 0x9ff6ff : 0xffa070, 5, 1.5, null, 0.03)
+        this.burst(ev.x, ev.y, ev.z, ev.team === 'p' ? 0x0fb0b4 : 0xff6a3a, 5, 1.5, null, 0.03)
         break
       case 'parry':
-        this.burst(ev.x, ev.y, ev.z, 0xffffff, 18, 3, null, 0.05)
+        this.burst(ev.x, ev.y, ev.z, 0x14b4b8, 18, 3, null, 0.05)
         this.fx.flash = Math.max(this.fx.flash, 0.35)
         break
       case 'echoSpawn':
       case 'echoEnd':
-        this.burst(ev.x, 1, ev.z, 0x55e6ff, 24, 1.6, null, 0.05)
+        this.burst(ev.x, 1, ev.z, 0x14b4b8, 24, 1.6, null, 0.05)
         break
       case 'shot': {
         this.flash.position.set(ev.x, ev.y, ev.z)
-        this.flash.color.set(ev.team === 'p' ? 0x9ff6ff : 0xff8a50)
+        this.flash.color.set(ev.team === 'p' ? 0xc8ffff : 0xffb080)
         this.flash.intensity = 14
         break
       }
@@ -688,7 +700,7 @@ export class Renderer {
   }
 
   setCamera(x, y, z, yaw, pitch, roll = 0) {
-    const sh = this.fx.shake
+    const sh = this.fx.shake * (this.shakeScale ?? 1)
     this.camera.position.set(x + (Math.random() - 0.5) * sh * 0.2, y + (Math.random() - 0.5) * sh * 0.2, z)
     this.camera.rotation.set(pitch, yaw, roll)
   }
@@ -718,14 +730,17 @@ export class Renderer {
       g.visible = visible && held === t
       if (!g.visible) continue
       const drop = vm.pick * 0.25 + vm.throwT * 0.3
-      g.position.set(0.17 + bx + vm.swayX, -0.16 - by + vm.swayY - drop + vm.kick * 0.03, -0.55 + vm.kick * 0.1)
+      // held off to the right; aiming brings it toward the centre of the view
+      const z = this.zoom
+      const fwd = t === 'rifle' ? 0.16 : t === 'shotgun' ? 0.1 : 0 // long guns sit further out so the stock stays off the lens
+      g.position.set(0.19 - 0.12 * z + bx * (1 - z) + vm.swayX, -0.17 + 0.05 * z - by * (1 - z) + vm.swayY - drop + vm.kick * 0.03, -0.5 - fwd + 0.06 * z + vm.kick * 0.1)
       g.rotation.set(vm.kick * 0.45 + vm.swayY * 2, 0.06 + vm.swayX * 2, 0)
     }
     const p = vm.punch
     const jab = p > 0 ? Math.sin((1 - p) * Math.PI) : 0
     this.fist.visible = visible && !held
-    this.fist.position.set(0.2 - jab * 0.15 + bx, -0.19 - by + jab * 0.1, -0.5 - jab * 0.3)
-    this.fist.rotation.set(0.2, 0.3 - jab * 0.3, 0)
+    this.fist.position.set(0.2 - jab * 0.14 + bx, -0.16 - by + jab * 0.08, -0.5 - jab * 0.26)
+    this.fist.rotation.set(0.15, 0.25 - jab * 0.3, 0)
   }
 
   project(x, y, z) {

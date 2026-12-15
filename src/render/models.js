@@ -3,67 +3,138 @@ import * as THREE from 'three'
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d)
 
 export const ENEMY_COLORS = {
-  gunner: 0xff6a2b,
-  shotgunner: 0xffb020,
-  rusher: 0xff3355,
-  sniper: 0xc65cff,
+  gunner: 0xff5a1f,
+  shotgunner: 0xf2a900,
+  rusher: 0xe8194a,
+  sniper: 0x8a3ffc,
 }
 
-export function makeGun(type, mat) {
+const cyl = (rt, rb, h, seg = 8) => new THREE.CylinderGeometry(rt, rb, h, seg)
+
+// Guns face -z, grip at the origin. `accent` marks sights, lenses and a stripe.
+export function makeGun(type, mat, accent = mat) {
   const g = new THREE.Group()
-  const add = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m }
+  const add = (geo, x, y, z, m = mat) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o }
+  const tube = (r, len, x, y, z, m = mat, seg = 8) => { const o = add(cyl(r, r, len, seg), x, y, z, m); o.rotation.x = Math.PI / 2; return o }
   if (type === 'pistol') {
-    add(box(0.07, 0.09, 0.26), 0, 0.03, -0.05)
-    add(box(0.06, 0.15, 0.07), 0, -0.07, 0.04).rotation.x = 0.25
+    add(box(0.044, 0.05, 0.2), 0, 0.01, -0.04) // frame
+    add(box(0.05, 0.046, 0.22), 0, 0.055, -0.045) // slide
+    add(box(0.052, 0.012, 0.07), 0, 0.06, 0.02, accent) // slide serrations
+    tube(0.012, 0.03, 0, 0.05, -0.165) // muzzle
+    add(box(0.012, 0.014, 0.012), 0, 0.085, -0.145, accent) // front sight
+    add(box(0.03, 0.012, 0.012), 0, 0.085, 0.05) // rear sight
+    add(box(0.036, 0.01, 0.07), 0, -0.035, -0.02) // trigger guard
+    add(box(0.008, 0.03, 0.008), 0, -0.02, -0.005) // trigger
+    add(box(0.044, 0.135, 0.066), 0, -0.07, 0.055).rotation.x = 0.22 // grip
+    add(box(0.048, 0.016, 0.07), 0, -0.135, 0.075) // magazine base
   } else if (type === 'shotgun') {
-    add(box(0.08, 0.09, 0.62), 0, 0.02, -0.18)
-    add(box(0.05, 0.05, 0.5), 0, -0.05, -0.26)
-    add(box(0.07, 0.14, 0.24), 0, -0.04, 0.2).rotation.x = 0.35
+    add(box(0.062, 0.085, 0.24), 0, 0.02, -0.02) // receiver
+    tube(0.021, 0.56, 0, 0.045, -0.42) // barrel
+    tube(0.017, 0.46, 0, 0.0, -0.37) // tube magazine
+    add(box(0.066, 0.055, 0.17), 0, 0.0, -0.36, accent).scale.set(1, 1, 1) // pump
+    for (let i = 0; i < 4; i++) add(box(0.068, 0.006, 0.01), 0, 0.0, -0.31 - i * 0.03) // pump ridges
+    add(box(0.01, 0.014, 0.01), 0, 0.072, -0.68, accent) // bead sight
+    add(box(0.04, 0.012, 0.06), 0, -0.035, 0.03) // trigger guard
+    add(box(0.044, 0.12, 0.06), 0, -0.07, 0.1).rotation.x = 0.3 // grip
+    add(box(0.05, 0.1, 0.26), 0, -0.04, 0.27).rotation.x = 0.12 // stock
+    add(box(0.054, 0.11, 0.02), 0, -0.06, 0.4) // butt pad
   } else {
-    add(box(0.06, 0.08, 0.85), 0, 0.02, -0.25)
-    add(box(0.05, 0.06, 0.22), 0, 0.11, -0.12)
-    add(box(0.06, 0.15, 0.22), 0, -0.04, 0.22).rotation.x = 0.3
+    add(box(0.056, 0.08, 0.32), 0, 0.02, -0.04) // receiver
+    tube(0.013, 0.52, 0, 0.04, -0.46) // barrel
+    tube(0.02, 0.06, 0, 0.04, -0.73) // muzzle brake
+    add(box(0.05, 0.045, 0.2), 0, 0.0, -0.27) // handguard
+    tube(0.028, 0.24, 0, 0.11, -0.06) // scope
+    tube(0.032, 0.03, 0, 0.11, -0.19, accent) // objective lens
+    tube(0.03, 0.03, 0, 0.11, 0.07, accent) // eyepiece
+    add(box(0.02, 0.03, 0.02), 0, 0.075, -0.1); add(box(0.02, 0.03, 0.02), 0, 0.075, 0.0) // scope mounts
+    add(box(0.04, 0.12, 0.06), 0, -0.08, -0.05).rotation.x = -0.15 // magazine
+    add(box(0.044, 0.12, 0.06), 0, -0.07, 0.1).rotation.x = 0.3 // grip
+    add(box(0.05, 0.095, 0.27), 0, -0.01, 0.29) // stock
+    add(box(0.054, 0.012, 0.12), 0, 0.04, 0.27) // cheek rest
   }
   return g
 }
 
-// A humanoid made of facets. Faces +z. Returns refs for animation.
-export function makeHumanoid(bodyMat, headMat, gunType, gunMat) {
+// A jointed figure of faceted parts. Faces +z, feet at the origin. Returns refs for animation;
+// `grip` sits in the right hand.
+export function makeHumanoid(bodyMat, headMat, gunType, gunMat, jointMat = bodyMat) {
   const root = new THREE.Group()
   const hips = new THREE.Group()
   hips.position.y = 0.95
   root.add(hips)
-  const torso = new THREE.Mesh(box(0.52, 0.66, 0.3), bodyMat)
-  torso.position.y = 0.36
-  hips.add(torso)
-  const chest = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), headMat)
-  chest.scale.set(1, 0.7, 0.45)
-  chest.position.set(0, 0.42, 0.13)
-  hips.add(chest)
-  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.21, 0), headMat)
-  head.position.y = 0.8
+  const part = (geo, m, x, y, z, parent) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o }
+  part(box(0.34, 0.15, 0.22), jointMat, 0, 0.02, 0, hips) // pelvis
+  part(cyl(0.15, 0.16, 0.2, 6), bodyMat, 0, 0.18, 0, hips).scale.z = 0.75 // abdomen
+  const torso = part(cyl(0.27, 0.19, 0.36, 6), bodyMat, 0, 0.44, 0, hips) // chest
+  torso.scale.z = 0.62
+  const core = part(new THREE.OctahedronGeometry(0.085, 0), headMat, 0, 0.47, 0.12, hips) // glowing core
+  core.scale.set(1, 1.25, 0.5)
+  part(box(0.16, 0.05, 0.14), jointMat, 0, 0.255, 0.0, hips) // belt
+  for (const sx of [-1, 1]) part(box(0.15, 0.09, 0.2), jointMat, sx * 0.27, 0.6, 0, hips) // shoulder pads
+  part(cyl(0.055, 0.065, 0.1, 6), jointMat, 0, 0.68, 0, hips) // neck
+  const head = new THREE.Group()
+  head.position.y = 0.82
   hips.add(head)
-  const mkLimb = (w, h, x, y, parent) => {
+  part(new THREE.IcosahedronGeometry(0.15, 1), bodyMat, 0, 0, 0, head).scale.set(0.9, 1.08, 1)
+  part(box(0.2, 0.05, 0.06), headMat, 0, 0.015, 0.115, head) // visor
+  part(box(0.04, 0.09, 0.08), jointMat, -0.135, -0.01, 0, head); part(box(0.04, 0.09, 0.08), jointMat, 0.135, -0.01, 0, head) // ear plates
+
+  const limb = (x, y, parent, upper, lower, end) => {
     const pivot = new THREE.Group()
     pivot.position.set(x, y, 0)
-    const m = new THREE.Mesh(box(w, h, w), bodyMat)
-    m.position.y = -h / 2
-    pivot.add(m)
     parent.add(pivot)
-    return pivot
+    part(box(upper[0], upper[1], upper[0] * 1.05), bodyMat, 0, -upper[1] / 2, 0, pivot)
+    const joint = new THREE.Group()
+    joint.position.y = -upper[1] - 0.015
+    pivot.add(joint)
+    part(new THREE.OctahedronGeometry(upper[0] * 0.55, 0), jointMat, 0, 0, 0, joint)
+    part(box(lower[0], lower[1], lower[0] * 1.05), bodyMat, 0, -lower[1] / 2 - 0.01, 0, joint)
+    const tip = new THREE.Group()
+    tip.position.y = -lower[1] - 0.02
+    joint.add(tip)
+    part(box(end[0], end[1], end[2]), jointMat, 0, -end[1] / 2 + end[3], end[4], tip)
+    return { pivot, joint, tip }
   }
-  const legL = mkLimb(0.18, 0.92, -0.14, 0, hips)
-  const legR = mkLimb(0.18, 0.92, 0.14, 0, hips)
-  const armL = mkLimb(0.14, 0.62, -0.35, 0.64, hips)
-  const armR = mkLimb(0.14, 0.62, 0.35, 0.64, hips)
+  const legL = limb(-0.12, 0, hips, [0.15, 0.42], [0.12, 0.4], [0.13, 0.07, 0.26, 0.0, 0.05])
+  const legR = limb(0.12, 0, hips, [0.15, 0.42], [0.12, 0.4], [0.13, 0.07, 0.26, 0.0, 0.05])
+  const armL = limb(-0.33, 0.6, hips, [0.11, 0.29], [0.1, 0.26], [0.09, 0.1, 0.11, 0.02, 0])
+  const armR = limb(0.33, 0.6, hips, [0.11, 0.29], [0.1, 0.26], [0.09, 0.1, 0.11, 0.02, 0])
+  const grip = new THREE.Group()
+  grip.position.y = -0.05
+  armR.tip.add(grip)
   let gun = null
   if (gunType) {
     gun = makeGun(gunType, gunMat)
     gun.rotation.x = Math.PI / 2
-    gun.position.set(0, -0.62, 0.05)
-    armR.add(gun)
+    gun.position.set(0, 0, 0.03)
+    grip.add(gun)
   }
-  return { root, hips, torso, head, legL, legR, armL, armR, gun }
+  return {
+    root, hips, torso, head, core, grip, gun,
+    legL: legL.pivot, legR: legR.pivot, kneeL: legL.joint, kneeR: legR.joint,
+    armL: armL.pivot, armR: armR.pivot, elbowL: armL.joint, elbowR: armR.joint,
+  }
+}
+
+// First-person right hand and sleeve, posed around a gun's grip (or as a fist).
+export function makeHand(glove, sleeve, fist = false) {
+  const g = new THREE.Group()
+  const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; g.add(o); return o }
+  if (fist) {
+    add(box(0.085, 0.08, 0.1), glove, 0, 0, 0)
+    add(box(0.088, 0.03, 0.03), glove, 0, 0.028, -0.05) // knuckles
+    add(box(0.03, 0.04, 0.06), glove, -0.05, -0.01, -0.02) // thumb
+    // forearm drops away down and back, so it leaves the frame at the bottom edge
+    add(box(0.072, 0.072, 0.3), glove, 0.012, -0.08, 0.17, 0.42)
+    add(box(0.092, 0.092, 0.14), sleeve, 0.016, -0.16, 0.34, 0.42)
+    return g
+  }
+  add(box(0.06, 0.1, 0.09), glove, 0.004, -0.075, 0.06, 0.22) // fingers round the grip
+  add(box(0.068, 0.07, 0.1), glove, 0.03, -0.06, 0.1, 0.22) // palm
+  add(box(0.022, 0.024, 0.07), glove, -0.03, -0.01, 0.03) // thumb along the frame
+  add(box(0.075, 0.075, 0.34), glove, 0.05, -0.13, 0.28, -0.35) // forearm
+  add(box(0.095, 0.095, 0.16), sleeve, 0.06, -0.19, 0.44, -0.35) // sleeve cuff
+  return g
 }
 
 export function blobTexture() {
@@ -71,7 +142,7 @@ export function blobTexture() {
   c.width = c.height = 64
   const g = c.getContext('2d')
   const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32)
-  gr.addColorStop(0, 'rgba(0,0,0,0.55)')
+  gr.addColorStop(0, 'rgba(20,24,32,0.38)')
   gr.addColorStop(1, 'rgba(0,0,0,0)')
   g.fillStyle = gr
   g.fillRect(0, 0, 64, 64)
@@ -82,14 +153,14 @@ export function gridTexture() {
   const c = document.createElement('canvas')
   c.width = c.height = 256
   const g = c.getContext('2d')
-  g.fillStyle = '#26223c'
+  g.fillStyle = '#e3e5e9'
   g.fillRect(0, 0, 256, 256)
   // subtle tile variation
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-    g.fillStyle = `rgba(255,255,255,${0.012 + ((i * 7 + j * 3) % 5) * 0.006})`
+    g.fillStyle = `rgba(0,0,0,${0.006 + ((i * 7 + j * 3) % 5) * 0.005})`
     g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60)
   }
-  g.strokeStyle = 'rgba(125,227,255,0.28)'
+  g.strokeStyle = 'rgba(30,34,42,0.13)'
   g.lineWidth = 2
   for (let i = 0; i <= 4; i++) {
     g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 256); g.stroke()

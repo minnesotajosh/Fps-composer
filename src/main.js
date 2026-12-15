@@ -1,7 +1,7 @@
 import { Renderer } from './render/renderer.js'
 import { Audio } from './audio.js'
 import { Input } from './input.js'
-import { UI, show, grade } from './ui.js'
+import { UI, show } from './ui.js'
 import { Play } from './play.js'
 import { ReplayView } from './replay.js'
 import { Recorder, canRecord } from './recorder.js'
@@ -9,6 +9,8 @@ import { platform, loadSave, writeSave } from './platform.js'
 import { LEVELS, levelById } from './sim/levels.js'
 import { createState, step, finalScore, FIELDS } from './sim/sim.js'
 import { encodeReplay, decodeReplay } from './sim/codec.js'
+import { keysFor, setBinds, sanitizeBinds } from './bindings.js'
+import { sanitizeSettings } from './settings.js'
 
 class App {
   constructor() {
@@ -27,7 +29,7 @@ class App {
     this.applySettings()
     this.ui.boot(0.5)
 
-    platform.onPlayer = () => { if (this.state === 'menu') this.ui.menu(this.save, platform.handle) }
+    platform.onPlayer = () => { if (this.state === 'menu') this.ui.levels(this.save, platform.handle); else if (this.state === 'title') this.ui.title(this.save, platform.handle) }
     this.sdkReady = platform.init(
       (p) => {
         this.hostPaused = p
@@ -39,7 +41,7 @@ class App {
 
     // resuming from the director slider needs pointer lock, which needs a key or click gesture
     addEventListener('keydown', (e) => {
-      if (this.state === 'play' && !this.paused && this.play && this.play.frozen && !e.repeat && ['KeyQ', 'Enter'].includes(e.code)) {
+      if (this.state === 'play' && !this.paused && this.play && this.play.frozen && !e.repeat && (keysFor('stop').includes(e.code) || e.code === 'Enter')) {
         e.preventDefault()
         this.resumeFromDirector()
       }
@@ -62,19 +64,23 @@ class App {
 
   async boot() {
     this.ui.hideBoot()
-    this.toMenu()
+    this.toTitle()
     platform.ready()
     const m = location.hash.match(/replay=([^&]+)/)
     if (m) this.watchCode(decodeURIComponent(m[1]))
   }
 
   applySettings() {
-    const st = this.save.settings
-    this.input.sens = st.sens ?? 1
-    this.input.invert = !!st.invert
-    this.audio.volume = st.volume ?? 0.8
+    const st = (this.save.settings = sanitizeSettings(this.save.settings))
+    setBinds(st.binds)
+    this.input.sens = st.sens
+    this.input.invert = st.invert
+    this.input.raw = st.raw
+    this.audio.volume = st.volume
     this.audio.applyGain()
-    this.renderer.baseFov = st.fov ?? 78
+    this.renderer.baseFov = st.fov
+    this.renderer.shakeScale = st.shake
+    this.ui.hud.crosshair(st.crosshair, st.xhColor)
     if (this.quality !== (st.quality || 'med')) { this.quality = st.quality || 'med'; this.renderer.setQuality(this.quality) }
     writeSave(this.save)
   }
@@ -82,39 +88,50 @@ class App {
   setMenuScene(level) {
     this.renderer.buildLevel(level)
     const s = createState(level)
-    step(s, { level, tracks: [{ spawnTick: 0, len: 0, data: new Int32Array(5) }] }, null)
+    step(s, { level, tracks: [{ spawnTick: 0, len: 0, data: new Int32Array(FIELDS) }] }, null)
     this.menuScene = { level, s }
   }
 
   unlock(id) { platform.unlock(id) }
 
   // ---------------- flow ----------------
-  toMenu() {
+  // the front screens: the title, and the level select (state 'menu')
+  leaveGame() {
     this.input.dragLook = false
+    this.input.inGame = false
     this.ui.director.hide()
     this.state = 'menu'
     this.play = null
     this.replay = null
     this.paused = false
     this.input.unlock()
-    this.input.allowTab = true
     this.ui.hud.hide()
     this.ui.hideReplay()
-    for (const id of ['results', 'pause', 'lockPrompt', 'modal']) show(id, false)
-    this.setMenuScene(this.menuScene && this.menuScene.level.id !== 'l5' ? this.menuScene.level : LEVELS[4])
-    this.ui.menu(this.save, platform.handle)
+    for (const id of ['results', 'pause', 'lockPrompt', 'modal', 'menu', 'title']) show(id, false)
+    if (!this.menuScene || this.menuScene.level.tutorial) this.setMenuScene(LEVELS[4])
   }
+  toTitle() {
+    this.leaveGame()
+    this.state = 'title'
+    this.ui.title(this.save, platform.handle)
+  }
+  toLevels() {
+    this.leaveGame()
+    this.state = 'menu'
+    this.ui.levels(this.save, platform.handle)
+  }
+  toMenu() { this.toLevels() }
 
   chooseLevel(id) { this.startLevel(levelById(id)) }
 
   startLevel(level) {
-    for (const id of ['menu', 'results', 'pause', 'modal']) show(id, false)
+    for (const id of ['menu', 'title', 'results', 'pause', 'modal']) show(id, false)
+    this.input.inGame = true
     this.input.dragLook = false
     this.ui.director.hide()
     this.ui.hideReplay()
     this.replay = null
     this.paused = false
-    this.input.allowTab = false
     this.play = new Play(this, level)
     this.state = 'play'
     this.audio.unlock()
@@ -143,7 +160,6 @@ class App {
   openPause() {
     if (this.state !== 'play' || this.paused) return
     this.paused = true
-    this.input.allowTab = true
     this.input.unlock()
     this.ui.lockPrompt(false)
     this.ui.pause(this.play)
@@ -154,7 +170,6 @@ class App {
     show('pause', false)
     show('modal', false)
     this.paused = false
-    this.input.allowTab = false
     this.last = performance.now()
     if (this.play && this.play.frozen) return
     if (!fromLock) {
@@ -187,7 +202,6 @@ class App {
     this.input.dragLook = false
     this.ui.director.hide()
     this.input.unlock()
-    this.input.allowTab = true
     this.ui.hud.hide()
     const s = session.state
     const prev = this.save.best[level.id]
@@ -266,15 +280,15 @@ class App {
       while (s.tick < r.endTick) step(s, ctx, null)
       const fs = s.cleared ? finalScore(r.level, s, r.chargesUsed) : { total: s.score.total }
       show('modal', false)
-      show('menu', false)
-      this.startReplay({ ...r, score: fs.total }, false, 'menu')
+      this.startReplay({ ...r, score: fs.total }, false, this.state === 'title' ? 'title' : 'menu')
     } catch (e) {
       this.ui.watchDialog('That code could not be read. Check it was copied whole.')
     }
   }
 
   startReplay(rep, record, returnTo) {
-    for (const id of ['results', 'menu', 'modal', 'pause']) show(id, false)
+    for (const id of ['results', 'menu', 'title', 'modal', 'pause']) show(id, false)
+    this.input.inGame = true
     this.ui.hud.hide()
     this.ui.hideReplay()
     this.audio.unlock()
@@ -316,7 +330,8 @@ class App {
       this.state = 'results'
       if (lvl) this.setMenuScene(lvl)
       this.ui.results(this.lastResult.level, this.lastResult.res, this.lastInfo)
-    } else this.toMenu()
+    } else if (this.replayReturn === 'title') this.toTitle()
+    else this.toLevels()
   }
 
   // ---------------- loop ----------------
@@ -350,7 +365,7 @@ class App {
     r.updateFx(dt * 0.2, dt)
     r.sync(s, 1, {})
     r.lookAt(Math.cos(this.menuAngle) * R, 3.2, Math.sin(this.menuAngle) * R, 0, 1.4, 0)
-    r.render({ pause: 0.35 }, false)
+    r.render({ pause: 0.12 }, false)
   }
 }
 

@@ -59,6 +59,8 @@ export const TUTORIAL = {
 export const LEVELS = [
   {
     id: 'l1',
+    stars: [3500, 5500], // scores for 2 and 3 stars; clearing gives 1
+    need: 0, // stars needed in total to unlock
     name: 'First Second',
     blurb: 'Time moves only when you move. Take the pistol.',
     par: 14,
@@ -81,13 +83,15 @@ export const LEVELS = [
     ],
     hints: [
       'Move to make time flow. Stand still and the world almost stops.',
-      'Press Q to stop time. Drag the view to look around, then press Q to resume.',
-      'Click to shoot. Empty-handed, click to punch. F kicks them into the air. G throws your gun.',
+      'Press {stop} to stop time. Drag the view to look around, then press {stop} to resume.',
+      'Click to shoot. Empty-handed, click to punch. {kick} kicks them into the air. {throw} throws your gun.',
       'While stopped, drag the slider back to rewind. Every stop leaves a ghost of you.',
     ],
   },
   {
     id: 'l2',
+    stars: [5000, 8000], // scores for 2 and 3 stars; clearing gives 1
+    need: 2, // stars needed in total to unlock
     name: 'Crossfire',
     blurb: 'Their bullets kill each other. Stand in the middle.',
     par: 20,
@@ -118,6 +122,8 @@ export const LEVELS = [
   },
   {
     id: 'l3',
+    stars: [6000, 10000], // scores for 2 and 3 stars; clearing gives 1
+    need: 4, // stars needed in total to unlock
     name: 'Atrium',
     blurb: 'They come in waves. Keep the combo alive.',
     par: 30,
@@ -154,6 +160,8 @@ export const LEVELS = [
   },
   {
     id: 'l4',
+    stars: [6000, 9500], // scores for 2 and 3 stars; clearing gives 1
+    need: 6, // stars needed in total to unlock
     name: 'Sightlines',
     blurb: 'Snipers paint you before they fire. Freeze, read the lasers, move.',
     par: 32,
@@ -187,6 +195,8 @@ export const LEVELS = [
   },
   {
     id: 'l5',
+    stars: [9000, 14000], // scores for 2 and 3 stars; clearing gives 1
+    need: 9, // stars needed in total to unlock
     name: 'Last Stand',
     blurb: 'Twelve of them from every side. Stop often; rewind your mistakes.',
     par: 40,
@@ -226,5 +236,14 @@ export const LEVELS = [
     hints: ['Five rewinds here. Stop time, scrub back, try the moment again.'],
   },
 ]
+
+// 0 = not cleared, 1 = cleared, 2 and 3 = score thresholds
+export function starsFor(level, score) {
+  if (!score || !level.stars) return score ? 1 : 0
+  return score >= level.stars[1] ? 3 : score >= level.stars[0] ? 2 : 1
+}
+export function totalStars(best) {
+  return LEVELS.reduce((a, l) => a + starsFor(l, best[l.id] ? best[l.id].score : 0), 0)
+}
 
 export const levelById = (id) => (id === TUTORIAL.id ? TUTORIAL : LEVELS.find((l) => l.id === id))

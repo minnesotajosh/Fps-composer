@@ -14,6 +14,23 @@ gun out of a hand, slide-tackle someone off their feet, kick them into a wall, o
 you shoot. New players start in **Training**, a hall of dummies that do not shoot back, with a
 checklist that teaches every control and mechanic in turn.
 
+## Menus, stars and settings
+
+The game opens on a title screen over the first level. **Play** goes to level select. Each level
+awards up to three stars: one for clearing it, and two more for beating its two score marks. The
+stars you hold unlock the next levels (Crossfire needs 2, Atrium 4, Sightlines 6, Last Stand 9).
+**Esc** in a level opens the pause menu: resume, restart, settings, controls, level select or quit
+(the last three ask for a second press).
+
+**Settings** has five tabs: Mouse (sensitivity, aim sensitivity, invert, raw input), Keyboard (two
+keys per action; binding a key that another action holds swaps them), Video (field of view, quality,
+crosshair style and colour, screen shake), Audio and Game (unlock all levels). Settings are saved in
+the browser.
+
+The look is white and minimal: pale rooms, graphite enemies with a coloured visor and core for each
+type, teal for the player's side, and a gun held off to the right with a crosshair that opens as you
+move and closes as you aim.
+
 ## Controls
 
 | Input | Action |
@@ -32,6 +49,8 @@ checklist that teaches every control and mechanic in turn.
 | While stopped: drag slider, A/D, Home/End | Move through time, from the level start up to where you stopped |
 | While stopped: drag the view | Look around and aim |
 | Esc | Pause menu |
+
+Every key can be changed under Settings → Keyboard.
 
 The layout follows common PC shooter defaults (Space jump, Shift sprint, crouch to slide, F for
 melee). Crouch is C rather than Ctrl because a browser game cannot stop Ctrl+W from closing the tab.

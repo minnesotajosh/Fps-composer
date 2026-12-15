@@ -65,7 +65,7 @@ export class ReplayView {
       }
       case 'points':
         this.app.ui.hud.popup(ev, renderer)
-        this.overlayFeed.push({ text: `${ev.label}${ev.combo > 1 && ev.kind !== 'PARRY' ? ' x' + Math.min(1 + 0.5 * (ev.combo - 1), 5) : ''}  +${ev.pts}`, t: 2.2, color: ev.kind === 'ECHO' ? '#7df9ff' : '#ffd0a0' })
+        this.overlayFeed.push({ text: `${ev.label}${ev.combo > 1 && ev.kind !== 'PARRY' ? ' x' + Math.min(1 + 0.5 * (ev.combo - 1), 5) : ''}  +${ev.pts}`, t: 2.2, color: ev.kind === 'ECHO' ? '#0a9fa4' : '#15171c' })
         if (this.overlayFeed.length > 5) this.overlayFeed.shift()
         break
       case 'parry': audio.parry(); break
@@ -142,26 +142,29 @@ export class ReplayView {
     const s = this.state
     g.save()
     g.textBaseline = 'top'
-    g.fillStyle = 'rgba(10,8,24,0.55)'
+    g.fillStyle = 'rgba(255,255,255,0.86)'
     g.fillRect(0, 0, W, 54)
-    g.fillStyle = '#7df9ff'
+    g.fillStyle = '#15171c'
     g.font = '700 22px system-ui, sans-serif'
     g.fillText('PARADOX SHIFT', 22, 15)
-    g.fillStyle = '#e8e4ff'
+    g.fillStyle = '#4a4f58'
     g.font = '500 18px system-ui, sans-serif'
     const who = this.rep.name ? `  ·  ${this.rep.name}` : ''
     g.fillText(`${this.level.name}${who}`, 210, 17)
     g.textAlign = 'right'
     g.font = '700 26px ui-monospace, monospace'
-    g.fillStyle = '#ffffff'
+    g.fillStyle = '#15171c'
     g.fillText(String(s.score.total).padStart(6, ' '), W - 22, 13)
     g.font = '500 16px ui-monospace, monospace'
-    g.fillStyle = '#b9b4d0'
+    g.fillStyle = '#6b717b'
     g.fillText(`${(s.tick / TPS).toFixed(2)}s`, W - 150, 19)
     let y = 80
     for (const f of this.overlayFeed) {
       g.globalAlpha = Math.min(1, f.t * 2)
       g.font = '700 20px system-ui, sans-serif'
+      g.lineWidth = 4
+      g.strokeStyle = 'rgba(255,255,255,0.9)'
+      g.strokeText(f.text, W - 22, y)
       g.fillStyle = f.color
       g.fillText(f.text, W - 22, y)
       y += 28
@@ -170,24 +173,24 @@ export class ReplayView {
     const echoes = s.actors.filter((a) => a.kind === 'echo' && a.active && a.alive).length
     if (echoes) {
       g.textAlign = 'left'
-      g.fillStyle = '#7df9ff'
+      g.fillStyle = '#0a9fa4'
       g.font = '600 18px system-ui, sans-serif'
       g.fillText(`${echoes} echo${echoes > 1 ? 'es' : ''} active`, 22, 70)
     }
     if (this.slow > 0) {
       g.textAlign = 'left'
-      g.fillStyle = 'rgba(255,255,255,0.8)'
+      g.fillStyle = '#15171c'
       g.font = '600 15px system-ui, sans-serif'
       g.fillText('KILL CAM', 22, H - 36)
     }
     if (this.ended) {
       g.textAlign = 'center'
-      g.fillStyle = 'rgba(10,8,24,0.6)'
+      g.fillStyle = 'rgba(255,255,255,0.88)'
       g.fillRect(0, H / 2 - 60, W, 120)
-      g.fillStyle = '#ffffff'
+      g.fillStyle = '#15171c'
       g.font = '800 44px system-ui, sans-serif'
       g.fillText(`${this.rep.score.toLocaleString()} POINTS`, W / 2, H / 2 - 40)
-      g.fillStyle = '#7df9ff'
+      g.fillStyle = '#0a9fa4'
       g.font = '500 20px system-ui, sans-serif'
       g.fillText(`${this.level.name}  ·  ${(this.rep.endTick / TPS).toFixed(2)}s  ·  ${this.rep.chargesUsed} rewind${this.rep.chargesUsed === 1 ? '' : 's'}`, W / 2, H / 2 + 14)
     }

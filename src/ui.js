@@ -1,19 +1,30 @@
-import { LEVELS, TUTORIAL } from './sim/levels.js'
+import { LEVELS, TUTORIAL, starsFor, totalStars } from './sim/levels.js'
+import { ACTIONS, keyName, keyFor, rebind, defaultBinds } from './bindings.js'
+import { SCHEMA } from './settings.js'
 import { TPS, COMBO_WINDOW, KIND_LABEL } from './sim/sim.js'
 
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 const fmt = (n) => Math.round(n).toLocaleString('en-US')
 
-export function grade(level, score) {
-  const n = level.enemies.length
-  if (score >= n * 520 + 3200) return 'S'
-  if (score >= n * 360 + 1800) return 'A'
-  if (score >= n * 200 + 600) return 'B'
-  return 'C'
-}
 
 export function show(id, on = true) { $(id).classList.toggle('show', on) }
+
+// Focus the first button of a screen so Enter acts at once.
+function focusFirst(el) { const b = el.querySelector('.mbtn.primary, .mbtn, .btn.primary'); if (b) b.focus({ preventScroll: true }) }
+
+// Arrow keys move focus through the buttons of whatever screen is on top.
+addEventListener('keydown', (e) => {
+  if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) return
+  const top = ['modal', 'pause', 'results', 'menu', 'title'].map((id) => $(id)).find((x) => x && x.classList.contains('show'))
+  if (!top || (e.target instanceof Element && e.target.matches('input[type=range], select, textarea'))) return
+  const items = [...top.querySelectorAll('button:not([disabled]), select, input')].filter((b) => b.offsetParent)
+  if (!items.length) return
+  const i = items.indexOf(document.activeElement)
+  const d = e.code === 'ArrowUp' || e.code === 'ArrowLeft' ? -1 : 1
+  items[(i + d + items.length) % items.length].focus({ preventScroll: false })
+  e.preventDefault()
+})
 
 class Hud {
   constructor() {
@@ -21,6 +32,18 @@ class Hud {
     this.cache = {}
     this.tl = $('timeline').getContext('2d')
     this.shownScore = 0
+  }
+  // crosshair: four ticks and/or a dot, in the chosen colour; spreads briefly on each shot
+  crosshair(style, color) {
+    const x = $('crosshair')
+    x.className = `xh-${style} xc-${color}`
+    x.innerHTML = '<i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i><i class="o"></i>'
+  }
+  recoil() { this.spread = 1 }
+  hitmark(kill) {
+    const x = $('crosshair')
+    x.classList.remove('hm', 'hk'); void x.offsetWidth
+    x.classList.add(kill ? 'hk' : 'hm')
   }
   set(id, html) { if (this.cache[id] !== html) { this.cache[id] = html; $(id).innerHTML = html } }
   show(level, session) {
@@ -32,6 +55,8 @@ class Hud {
     $('feed').innerHTML = ''
     $('popups').innerHTML = ''
     $('tut').classList.remove('on')
+    const kb = (id, t) => `<span><kbd>${esc(keyFor(id))}</kbd> ${t}</span>`
+    $('keys').innerHTML = kb('stop', 'stop time') + kb('jump', 'jump') + kb('crouch', 'slide') + kb('kick', 'kick')
     this.banner(null)
     this.toast(null)
   }
@@ -78,11 +103,15 @@ class Hud {
     feed.prepend(f)
     while (feed.children.length > 5) feed.lastChild.remove()
     setTimeout(() => f.remove(), 4000)
-    const ch = $('crosshair')
-    ch.classList.add('hit')
-    setTimeout(() => ch.classList.remove('hit'), 120)
+    this.hitmark(!ev.stunt)
   }
   update(play, s) {
+    // crosshair gap: shots and movement open it, aiming tightens it
+    this.spread = Math.max(0, (this.spread || 0) - 0.08)
+    const mv = Math.min(1, Math.hypot(play.ctrl.vx, play.ctrl.vz) / 6.8)
+    const gap = (5 + this.spread * 9 + mv * 5 + (play.ctrl.grounded ? 0 : 4)) * (1 - play.aim * 0.45)
+    const g = Math.round(gap * 2) / 2
+    if (g !== this.gap) { this.gap = g; $('crosshair').style.setProperty('--gap', g + 'px') }
     const lv = play.level
     const sess = play.session
     this.set('levelName', esc(lv.name))
@@ -117,7 +146,7 @@ class Hud {
     if (w) {
       const max = { pistol: 8, shotgun: 4, rifle: 5 }[w.type]
       for (let i = 0; i < max; i++) am += `<i class="${i < w.ammo ? '' : 'e'}"></i>`
-      if (w.ammo === 0) am = '<span class="note">empty · right-click to throw</span>'
+      if (w.ammo === 0) am = `<span class="note">empty · ${esc(keyFor('throw'))} to throw</span>`
     } else am = '<span class="note">click to punch</span>'
     this.set('ammo', am)
     this.drawTimeline(play, s)
@@ -131,20 +160,20 @@ class Hud {
     const now = sess.state.tick
     const span = Math.max(play.level.par * TPS * 1.15, sess.maxTick + 60, now + 60)
     const x = (t) => (t / span) * W
-    c.fillStyle = 'rgba(255,255,255,0.08)'
+    c.fillStyle = 'rgba(21,23,28,0.1)'
     c.fillRect(0, 22, W, 6)
-    c.fillStyle = 'rgba(255,255,255,0.25)'
+    c.fillStyle = 'rgba(21,23,28,0.35)'
     c.fillRect(x(play.level.par * TPS) - 1, 16, 2, 18)
-    c.fillStyle = '#7df9ff'
+    c.fillStyle = '#15171c'
     c.fillRect(0, 22, x(s.tick), 6)
     for (const g of play.ghosts) {
-      c.fillStyle = 'rgba(191,233,255,0.85)'
+      c.fillStyle = '#0a9fa4'
       c.fillRect(x(g.tick) - 2, 15, 4, 4)
     }
-    c.fillStyle = '#fff'
+    c.fillStyle = '#0a9fa4'
     c.fillRect(x(s.tick) - 1.5, 12, 3, 22)
     c.font = '600 10px ui-monospace, monospace'
-    c.fillStyle = 'rgba(255,255,255,0.45)'
+    c.fillStyle = 'rgba(21,23,28,0.5)'
     c.fillText('PAR', x(play.level.par * TPS) + 4, 10)
   }
 }
@@ -174,7 +203,7 @@ class Director {
     $('dirPlay').addEventListener('click', (e) => { e.currentTarget.blur(); if (!e.currentTarget.dataset.retry) this.app.resumeFromDirector() })
   }
   span(play) { return Math.max(1, play.dir.stopTick) }
-  show(play) { document.body.classList.add('directing'); this.el.classList.remove('hidden'); this.key = ''; this.flashT = 0; this.update(play) }
+  show(play) { $('dirKeys').innerHTML = `<kbd>${esc(keyFor('stop'))}</kbd> resume · <kbd>${esc(keyFor('left'))}</kbd><kbd>${esc(keyFor('right'))}</kbd> step`; document.body.classList.add('directing'); this.el.classList.remove('hidden'); this.key = ''; this.flashT = 0; this.update(play) }
   hide() { document.body.classList.remove('directing'); this.el.classList.add('hidden') }
   flash(msg) {
     this.flashT = performance.now() + 1800
@@ -233,41 +262,57 @@ export class UI {
   boot(p) { $('boot').querySelector('i').style.width = Math.round(p * 100) + '%' }
   hideBoot() { show('boot', false) }
 
-  menu(save, handle) {
-    const unlocked = (i) => i === 0 || !!save.best[LEVELS[i - 1].id] || !!save.settings.unlockAll
+  // ---------------- title ----------------
+  title(save, handle) {
+    const el = $('title')
+    const stars = totalStars(save.best)
+    el.innerHTML = `<div class="title-inner">
+        <h1 class="wordmark">PARADOX<span>SHIFT</span></h1>
+        <p class="tagline">Time moves only when you move.</p>
+        <nav class="menu-list" aria-label="Main menu">
+          <button class="mbtn primary" data-a="play">Play</button>
+          <button class="mbtn" data-a="training">Training${save.trained ? '' : ' <em>start here</em>'}</button>
+          <button class="mbtn" data-a="watch">Watch a replay</button>
+          <button class="mbtn" data-a="settings">Settings</button>
+        </nav>
+        <div class="title-foot"><span>${handle ? esc(handle) : 'Guest'}</span><span>★ ${stars} / ${LEVELS.length * 3}</span><span>Enter to play · arrows to choose</span></div>
+      </div>`
+    show('title')
+    const on = (a, f) => (el.querySelector(`[data-a=${a}]`).onclick = () => { this.app.audio.ui(); f() })
+    on('play', () => this.app.toLevels())
+    on('training', () => this.app.chooseLevel(TUTORIAL.id))
+    on('watch', () => this.watchDialog())
+    on('settings', () => this.settings())
+    focusFirst(el)
+  }
+
+  // ---------------- level select ----------------
+  levels(save, handle) {
+    const el = $('menu')
+    const have = totalStars(save.best)
+    const open = (l) => !!save.settings.unlockAll || have >= (l.need || 0)
+    const starRow = (n) => [1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')
     const cards = LEVELS.map((l, i) => {
       const b = save.best[l.id]
-      const ok = unlocked(i)
-      return `<button class="lv" data-level="${l.id}" ${ok ? '' : 'disabled'}>
-        <div class="n">LEVEL ${i + 1}</div><div class="t">${esc(l.name)}</div><div class="b">${ok ? esc(l.blurb) : 'Clear the previous level to unlock.'}</div>
-        <div class="s"><span>${b ? fmt(b.score) : '—'}</span>${b ? `<span class="medal ${grade(l, b.score)}">${grade(l, b.score)}</span>` : ''}</div></button>`
+      const n = starsFor(l, b ? b.score : 0)
+      const ok = open(l)
+      return `<button class="lv ${ok ? '' : 'locked'}" data-level="${l.id}" ${ok ? '' : 'aria-disabled="true"'}>
+        <div class="n">${String(i + 1).padStart(2, '0')}</div>
+        <div class="t">${esc(l.name)}</div>
+        <div class="stars">${starRow(n)}</div>
+        <div class="b">${ok ? esc(l.blurb) : `Locked · needs ★ ${l.need} (you have ${have})`}</div>
+        <div class="s"><span>${b ? fmt(b.score) : ok ? 'Not cleared' : ''}</span><span class="th">★★ ${fmt(l.stars[0])} · ★★★ ${fmt(l.stars[1])}</span></div></button>`
     }).join('')
     const tb = save.best[TUTORIAL.id]
-    const tutCard = `<button class="lv lv-tut ${save.trained ? '' : 'pulse'}" data-level="${TUTORIAL.id}">
-        <div class="n">START HERE</div><div class="t">${esc(TUTORIAL.name)}</div><div class="b">${esc(TUTORIAL.blurb)}</div>
-        <div class="s"><span>${save.trained ? '✓ done' : 'Learn the moves'}</span></div></button>`
-    const total = LEVELS.reduce((a, l) => a + (save.best[l.id] ? save.best[l.id].score : 0), 0)
-    $('menu').innerHTML = `
+    el.innerHTML = `
       <div class="col left">
-        <div class="logo">PARADOX<span>SHIFT</span></div>
-        <div class="who">${handle ? 'Agent ' + esc(handle) : 'Agent unknown'}${total ? ` · campaign ${fmt(total)}` : ''}</div>
-        <div class="tag">Time moves only when you move. Stop it whenever you like, then drag time back and forth like a film until you find the moment to strike. Every stop leaves a ghost of you behind, and the final timeline plays back as a replay you can record and share.</div>
-        <div class="levels">${tutCard}${cards}</div>
+        <div class="head"><button class="mbtn back" data-a="back">← Title</button><h2>Select level</h2><div class="total">★ ${have} / ${LEVELS.length * 3}</div></div>
+        <div class="muted">Clear a level for ★. Beat its score marks for ★★ and ★★★. Stars unlock the next level.</div>
+        <div class="levels">
+          <button class="lv lv-tut" data-level="${TUTORIAL.id}"><div class="n">00</div><div class="t">${esc(TUTORIAL.name)}</div><div class="stars">${save.trained ? '<i class="on">✓</i>' : ''}</div><div class="b">${esc(TUTORIAL.blurb)}</div><div class="s"><span>${tb ? fmt(tb.score) : 'Learn the moves'}</span></div></button>
+          ${cards}
+        </div>
         ${Object.keys(save.replays || {}).length ? `<div class="row"><span class="muted" style="align-self:center">Your best runs:</span>${LEVELS.filter((l) => save.replays[l.id]).map((l) => `<button class="btn small" data-best="${l.id}">▶ ${esc(l.name)}</button>`).join('')}</div>` : ''}
-        <div class="row">
-          <button class="btn" data-act="watch">Watch a replay code</button>
-          <button class="btn" data-act="settings">Settings</button>
-        </div>
-        <div class="panel">
-          <div class="controls">
-            <kbd>WASD</kbd><span><b>Move</b> · time flows as you move · <kbd>Shift</kbd> sprint</span>
-            <kbd>Space</kbd><span><b>Jump</b> · land on a glowing rail to grind it</span>
-            <kbd>C</kbd><span><b>Crouch</b> · press while sprinting to <b>slide</b> (slide into someone to tackle them)</span>
-            <kbd>Mouse</kbd><span><b>Shoot</b> (or punch empty-handed) · hold <kbd>RMB</kbd> to aim</span>
-            <kbd>F</kbd><span><b>Kick</b> them into the air, then shoot to juggle · <kbd>G</kbd> throw your gun · <kbd>E</kbd> swap</span>
-            <kbd>Q</kbd><span><b>Stop / resume time</b> · stopped, a slider scrubs time back and forth; resuming earlier costs a rewind charge</span>
-          </div>
-        </div>
       </div>
       <div class="col right">
         <div class="panel"><h3><span>Leaderboard</span><select id="lbSel">${LEVELS.map((l, i) => `<option value="${l.id}" ${l.id === this.lbLevel ? 'selected' : ''}>${i + 1}. ${esc(l.name)}</option>`).join('')}<option value="campaign" ${this.lbLevel === 'campaign' ? 'selected' : ''}>Campaign</option></select></h3>
@@ -278,12 +323,17 @@ export class UI {
           At the end: <b>time bonus</b> under par, <b>+400</b> per unused charge, <b>+1000</b> for no rewinds at all.</div></div>
       </div>`
     show('menu')
-    $('menu').querySelectorAll('.lv').forEach((b) => b.addEventListener('click', () => this.app.chooseLevel(b.dataset.level)))
-    $('menu').querySelectorAll('[data-best]').forEach((b) => (b.onclick = () => this.app.watchCode(save.replays[b.dataset.best])))
-    $('menu').querySelector('[data-act=watch]').onclick = () => this.watchDialog()
-    $('menu').querySelector('[data-act=settings]').onclick = () => this.settings()
+    el.querySelectorAll('.lv').forEach((b) => b.addEventListener('click', () => {
+      if (b.classList.contains('locked')) { this.app.audio.dry(); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return }
+      this.app.audio.ui()
+      this.app.chooseLevel(b.dataset.level)
+    }))
+    el.querySelectorAll('[data-best]').forEach((b) => (b.onclick = () => this.app.watchCode(save.replays[b.dataset.best])))
+    el.querySelector('[data-a=back]').onclick = () => this.app.toTitle()
     $('lbSel').onchange = (e) => { this.lbLevel = e.target.value; this.loadBoard() }
     this.loadBoard()
+    const firstOpen = [...el.querySelectorAll('.lv:not(.locked)')].pop()
+    if (firstOpen) firstOpen.focus({ preventScroll: true })
   }
 
   async loadBoard() {
@@ -309,25 +359,56 @@ export class UI {
 
   pause(play) {
     const el = $('pause')
-    el.innerHTML = `<div class="card"><h2>PAUSED</h2><div class="sub">${esc(play.level.name)} · ${(play.state.tick / TPS).toFixed(2)}s · ${fmt(play.state.score.total)} pts</div>
-      <div class="row"><button class="btn primary" data-a="resume">Resume</button><button class="btn" data-a="restart">Restart level</button><button class="btn" data-a="settings">Settings</button><button class="btn" data-a="menu">Quit to menu</button></div></div>`
+    const s = play.state
+    el.innerHTML = `<div class="card pause-card"><h2>Paused</h2><div class="sub">${esc(play.level.name)} · ${(s.tick / TPS).toFixed(2)}s · ${fmt(s.score.total)} pts · ${play.session.charges} rewind${play.session.charges === 1 ? '' : 's'} left</div>
+      <nav class="menu-list">
+        <button class="mbtn primary" data-a="resume">Resume</button>
+        <button class="mbtn" data-a="restart" data-confirm="Press again to restart">Restart level</button>
+        <button class="mbtn" data-a="settings">Settings</button>
+        <button class="mbtn" data-a="keys">Controls</button>
+        <button class="mbtn" data-a="levels" data-confirm="Press again to quit the level">Level select</button>
+        <button class="mbtn" data-a="title" data-confirm="Press again to quit to the title">Quit to title</button>
+      </nav>
+      <div class="muted">Esc resumes.</div></div>`
     show('pause')
-    el.querySelector('[data-a=resume]').onclick = () => this.app.closePause()
-    el.querySelector('[data-a=restart]').onclick = () => { show('pause', false); this.app.startLevel(play.level) }
-    el.querySelector('[data-a=settings]').onclick = () => this.settings()
-    el.querySelector('[data-a=menu]').onclick = () => { show('pause', false); this.app.toMenu() }
+    const on = (a, f) => {
+      const b = el.querySelector(`[data-a=${a}]`)
+      b.onclick = () => {
+        this.app.audio.ui()
+        // leaving the level asks twice
+        if (b.dataset.confirm && !b.dataset.armed) { b.dataset.armed = '1'; b.dataset.label = b.textContent; b.textContent = b.dataset.confirm; b.classList.add('armed'); return }
+        f()
+      }
+      b.onblur = () => { if (b.dataset.armed) { b.dataset.armed = ''; b.textContent = b.dataset.label; b.classList.remove('armed') } }
+    }
+    on('resume', () => this.app.closePause())
+    on('restart', () => { show('pause', false); this.app.startLevel(play.level) })
+    on('settings', () => this.settings())
+    on('keys', () => this.settings('Keyboard'))
+    on('levels', () => { show('pause', false); this.app.toLevels() })
+    on('title', () => { show('pause', false); this.app.toTitle() })
+    focusFirst(el)
   }
+
 
   results(level, res, info) {
     const el = $('results')
-    const g = grade(level, res.total)
+    const save = this.app.save
+    const best = { ...save.best }
+    if (!level.tutorial && (!best[level.id] || best[level.id].score < res.total)) best[level.id] = { score: res.total }
+    const earned = level.tutorial ? 0 : starsFor(level, res.total)
+    const have = totalStars(best)
     const kinds = Object.keys(KIND_LABEL).filter((k) => k !== 'BOUNCE' && (k !== 'ECHO' || info.kinds.ECHO)).map((k) => `<span class="${info.kinds[k] ? '' : 'off'}">${KIND_LABEL[k]}${info.kinds[k] > 1 ? ' ×' + info.kinds[k] : ''}</span>`).join('')
     const idx = LEVELS.indexOf(level)
     const next = LEVELS[idx + 1] // after training (-1) this is level 1
+    const nextOpen = next && (save.settings.unlockAll || have >= (next.need || 0))
+    const starLine = level.tutorial ? '' : `<div class="res-stars">${[1, 2, 3].map((i) => `<i class="${i <= earned ? 'on' : ''}" style="animation-delay:${i * 0.18}s">★</i>`).join('')}</div>
+      <div class="muted">★★ at ${fmt(level.stars[0])} · ★★★ at ${fmt(level.stars[1])} · you have ★ ${have} in total${next && !nextOpen ? ` · ${next.name} needs ★ ${next.need}` : ''}</div>`
     el.innerHTML = `<div class="card">
       <h2>${esc(level.name)} CLEARED</h2>
       <div class="sub">${res.secs.toFixed(2)}s (par ${level.par}s) · ${info.kills} kills · max combo x${Math.min(1 + 0.5 * (info.maxCombo - 1), 5)} · ${info.rewinds} rewind${info.rewinds === 1 ? '' : 's'} · ${info.ghosts} ghost${info.ghosts === 1 ? '' : 's'}</div>
-      <div><span class="big">${fmt(res.total)}</span><span class="grade ${g}">${g}</span></div>
+      <div><span class="big">${fmt(res.total)}</span></div>
+      ${starLine}
       ${info.newBest ? '<div class="newbest">NEW PERSONAL BEST</div>' : `<div class="muted">Best: ${fmt(info.best)}</div>`}
       <table class="breakdown">
         <tr><td>Combat</td><td>${fmt(res.combat)}</td></tr>
@@ -343,8 +424,8 @@ export class UI {
         <button class="btn" data-a="save">⬇ Save replay file</button>
         <button class="btn" data-a="record">● Record video</button>
         <button class="btn" data-a="retry">Retry</button>
-        ${next ? '<button class="btn" data-a="next">Next level</button>' : ''}
-        <button class="btn" data-a="menu">Menu</button>
+        ${next ? `<button class="btn" data-a="next" ${nextOpen ? '' : 'disabled'}>${nextOpen ? 'Next level' : `Next level · needs ★ ${next.need}`}</button>` : ''}
+        <button class="btn" data-a="menu">Level select</button>
       </div>
       <div class="share"><div class="muted">The replay is a tiny data file (<b id="repSize">…</b>) that the game re-simulates exactly, far smaller than a video. Share the file or the code below; anyone can open it with <b>Watch a replay</b>. Record video exports a regular video file instead.</div>
         <textarea readonly id="codeBox">${esc(info.code || 'encoding…')}</textarea>
@@ -358,7 +439,7 @@ export class UI {
     on('record', () => this.app.recordLast())
     on('retry', () => this.app.startLevel(level))
     on('next', () => this.app.chooseLevel(next.id))
-    on('menu', () => this.app.toMenu())
+    on('menu', () => this.app.toLevels())
     on('copy', () => this.copy($('codeBox').value))
     on('save', () => this.app.saveReplayFile())
     this.setCode(info.code)
@@ -411,29 +492,62 @@ export class UI {
     setTimeout(() => $('watchBox').focus(), 0)
   }
 
-  settings() {
-    const st = this.app.save.settings
+  settings(tab) {
+    const app = this.app
+    const st = app.save.settings
+    const tabs = ['Mouse', 'Keyboard', 'Video', 'Audio', 'Game']
+    this.setTab = tab || this.setTab || 'Mouse'
     const el = $('modal')
-    el.innerHTML = `<div class="card"><h2>Settings</h2>
-      <div class="settings">
-        <label for="sSens">Mouse sensitivity</label><input id="sSens" type="range" min="0.2" max="3" step="0.05" value="${st.sens ?? 1}">
-        <label for="sVol">Volume</label><input id="sVol" type="range" min="0" max="1" step="0.05" value="${st.volume ?? 0.8}">
-        <label for="sFov">Field of view</label><input id="sFov" type="range" min="65" max="100" step="1" value="${st.fov ?? 78}">
-        <label for="sQ">Graphics</label><select id="sQ"><option value="low">Performance</option><option value="med">Balanced</option><option value="high">Sharp</option></select>
-        <label for="sInv">Invert mouse Y</label><input id="sInv" type="checkbox" ${st.invert ? 'checked' : ''}>
-        <label for="sUnl">Unlock all levels</label><input id="sUnl" type="checkbox" ${st.unlockAll ? 'checked' : ''}>
-      </div>
-      <div class="row"><button class="btn primary" data-a="close">Done</button></div></div>`
-    $('sQ').value = st.quality || 'med'
-    show('modal')
-    const apply = () => {
-      st.sens = +$('sSens').value; st.volume = +$('sVol').value; st.fov = +$('sFov').value
-      st.quality = $('sQ').value; st.invert = $('sInv').checked; st.unlockAll = $('sUnl').checked
-      this.app.applySettings()
+    const field = (f) => {
+      const v = st[f.key]
+      if (f.type === 'range') return `<label for="s_${f.key}">${f.label}</label><span class="rng"><input id="s_${f.key}" data-k="${f.key}" type="range" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}"><output>${+(+v).toFixed(2)}</output></span>`
+      if (f.type === 'bool') return `<label for="s_${f.key}">${f.label}</label><input id="s_${f.key}" data-k="${f.key}" type="checkbox" ${v ? 'checked' : ''}>`
+      return `<label for="s_${f.key}">${f.label}</label><select id="s_${f.key}" data-k="${f.key}">${f.options.map((o) => `<option value="${o[0]}" ${o[0] === v ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>`
     }
-    el.querySelectorAll('input,select').forEach((i) => i.addEventListener('input', apply))
-    el.querySelector('[data-a=close]').onclick = () => { apply(); show('modal', false); if (this.app.state === 'menu') this.menu(this.app.save, this.app.platform.handle) }
+    const keysTab = () => `<div class="keys">${ACTIONS.map((a) => `<span class="kl">${a.label}</span>${[0, 1].map((i) => `<button class="kbtn" data-act="${a.id}" data-slot="${i}">${esc(keyName(st.binds[a.id][i]))}</button>`).join('')}`).join('')}</div>
+      <div class="muted">Click a slot, then press a key or mouse button. Esc cancels. A key already in use swaps places. Ctrl is allowed, but Ctrl+W closes the browser tab, so avoid it for crouching.</div>
+      <div class="row"><button class="btn small" data-a="resetKeys" data-confirm="Press again to reset">Reset keys</button></div>`
+    const body = this.setTab === 'Keyboard' ? keysTab() : `<div class="settings">${SCHEMA.filter((f) => f.tab === this.setTab).map(field).join('')}</div>`
+    el.innerHTML = `<div class="card settings-card"><h2>Settings</h2>
+      <div class="tabs" role="tablist">${tabs.map((t) => `<button class="tab ${t === this.setTab ? 'on' : ''}" role="tab" data-tab="${t}">${t}</button>`).join('')}</div>
+      ${body}
+      <div class="row"><button class="btn primary" data-a="close">Done</button></div></div>`
+    show('modal')
+    el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { app.audio.ui(); this.settings(b.dataset.tab) }))
+    el.querySelectorAll('[data-k]').forEach((i) => i.addEventListener('input', () => {
+      const f = SCHEMA.find((x) => x.key === i.dataset.k)
+      st[f.key] = f.type === 'range' ? +i.value : f.type === 'bool' ? i.checked : i.value
+      if (f.type === 'range') i.nextElementSibling.textContent = +(+i.value).toFixed(2)
+      app.applySettings()
+    }))
+    el.querySelectorAll('.kbtn').forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation()
+      b.textContent = 'Press a key…'
+      b.classList.add('wait')
+      // wait for the click that opened this to finish before listening
+      setTimeout(() => {
+        app.input.capture = (code) => {
+          if (code) rebind(st.binds, b.dataset.act, +b.dataset.slot, code)
+          app.applySettings()
+          this.settings('Keyboard')
+        }
+      }, 0)
+    }))
+    const rk = el.querySelector('[data-a=resetKeys]')
+    if (rk) rk.onclick = () => {
+      if (!rk.dataset.armed) { rk.dataset.armed = '1'; rk.textContent = rk.dataset.confirm; return }
+      st.binds = defaultBinds(); app.applySettings(); this.settings('Keyboard')
+    }
+    el.querySelector('[data-a=close]').onclick = () => {
+      app.input.capture = null
+      app.applySettings(); show('modal', false)
+      if (app.state === 'title') this.title(app.save, app.platform.handle)
+      else if (app.state === 'menu') this.levels(app.save, app.platform.handle)
+      else { const f = document.querySelector('.screen.show .mbtn'); if (f) f.focus() }
+    }
+    const first = el.querySelector('.tab.on'); if (first) first.focus({ preventScroll: true })
   }
+
 
   replayHud(view) {
     const el = $('replayUi')
