@@ -14,9 +14,9 @@ leaves a **ghost**, a see-through copy of you frozen where you stopped. You go f
 through combos, multi-kills, kill variety and speed. The final timeline plays back as a replay that
 can be watched with a director camera, recorded to a video file, or shared as a short code.
 
-You and the enemies both have **health**. Yours comes back on its own a moment after you stop
-getting hit, and headshots do two and a half times the damage. Ammo never runs out, but magazines
-do, so you reload. There are five weapons: pistol, shotgun, sniper rifle, a burst-fire assault
+Enemies have **health** and headshots do two and a half times the damage, but you do not: one hit
+kills you, and the director lets you rewind past it. Ammo never runs out, but magazines do, so you
+reload. There are five weapons: pistol, shotgun, sniper rifle, a burst-fire assault
 rifle and a boomerang that always comes back.
 
 Fights are built from **stunts**: kick enemies into the air and juggle them with gunfire, shoot the
@@ -56,7 +56,7 @@ levels). Settings are saved in the browser.
 The look is white and minimal (apart from the Backrooms): pale rooms, graphite enemies with a
 coloured visor and core for each type, teal for the player's side, and a gun held off to the right
 with a crosshair that opens as you move and closes as you aim. The HUD shows score and combo at the
-top right, the bullet-time meter at the top, and health, weapon and magazine at the bottom right.
+top right, the bullet-time meter at the top, and weapon and magazine at the bottom right.
 
 ## Controls
 
@@ -108,12 +108,11 @@ assault rifle and boomerang lie in Training and in most levels.
 
 ## Health
 
-You have 100 health. Enemy rounds and swings take some of it (a pistol round 25, a shotgun pellet
-12, a sniper round 70, a rusher's swing 45), and it comes back on its own after 2.5 s without a hit.
-The edge of the view reddens as it runs low, and a red arc round the crosshair shows where a hit
-came from. Melee enemies cannot reach you on a rail or a table.
+You have none: any enemy round or swing kills you, and the world plays out the hit in slow motion
+before the director opens so you can rewind past it. Melee enemies cannot reach you on a rail or a
+table.
 
-Enemies have health too (gunner 100, shotgunner 120, rusher 80, sniper 90, drone 70), shown as a
+Enemies have health (gunner 100, shotgunner 120, rusher 80, sniper 90, drone 70), shown as a
 bar over the head once hurt, with the damage of each hit floating up. A headshot does 2.5 times a
 body shot's damage, so a pistol or sniper headshot drops any of them at once. Punches, wall slams,
 thrown guns, the boomerang, crossfire, juggle kills and kicked-down drones still kill outright.
@@ -197,7 +196,7 @@ npm install
 npm run dev       # local dev server
 npm run build     # static build in dist/
 npm test          # headless checks: a bot plays every level, a script performs every stunt in
-                  # Training, and weapon, health and multi-kill checks; replays must
+                  # Training, and weapon, enemy-health and multi-kill checks; replays must
                   # re-simulate identically
 ```
 

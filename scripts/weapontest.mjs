@@ -1,8 +1,8 @@
-// Weapons and health: assault-rifle bursts, endless reloads, body shots against headshots,
-// the boomerang's return, multi-kills and the player's health coming back.
+// Weapons and enemy health: assault-rifle bursts, endless reloads, body shots against headshots,
+// the boomerang's return, multi-kills, and an enemy round still killing the player outright.
 import { TUTORIAL } from '../src/sim/levels.js'
 import { Session } from '../src/sim/session.js'
-import { ACT, WEAPONS, HEAD_MULT, HP_MAX, ENEMY } from '../src/sim/sim.js'
+import { ACT, WEAPONS, HEAD_MULT, ENEMY } from '../src/sim/sim.js'
 
 let fail = 0
 const expect = (name, ok) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`); if (!ok) fail++ }
@@ -80,18 +80,13 @@ const mine = (evs, t) => evs.filter((e) => e.t === t && e.team !== 'e')
   expect('boomerang returns after hitting a wall while you move', w2 && !w2.out && !T.S.state.throws.length)
 }
 
-// enemy rounds take health instead of killing outright, and health comes back
+// the player has no health: one enemy round kills
 {
   const T = setup('pistol', [{ type: 'gunner', x: 0, z: 10 }])
   T.p.z = 16; T.tick(0, 2)
-  let hurt = null
-  for (let i = 0; i < 600 && !hurt; i++) { T.aimAt(0, 30, 10); T.tick(); hurt = T.evs.find((v) => v.t === 'hurt') }
-  const hp1 = T.S.player.hp
-  expect(`an enemy round wounds (hp ${hp1})`, hurt && T.S.player.alive && hp1 === HP_MAX - WEAPONS.pistol.eDmg)
-  const e = T.S.state.enemies[0]
-  T.aimAt(e.x, 1.72, e.z); T.tick(ACT.FIRE); T.tick(0, 20)
-  T.tick(0, 300)
-  expect(`health regenerates (hp ${T.S.player.hp})`, !T.S.state.enemies[0].alive && T.S.player.hp === HP_MAX)
+  for (let i = 0; i < 600 && !T.S.state.playerDead; i++) { T.aimAt(0, 30, 10); T.tick() }
+  const shots = T.evs.filter((v) => v.t === 'shot' && v.team === 'e').length
+  expect(`one enemy round kills the player (${shots} shot)`, T.S.state.playerDead && shots === 1)
 }
 
 if (fail) process.exit(1)

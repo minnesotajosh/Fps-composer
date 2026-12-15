@@ -110,7 +110,6 @@ export class Renderer {
     this.vm = { reloadK: 0, kick: 0, punch: 0, swayX: 0, swayY: 0, bob: 0, type: null, throwT: 0, pick: 0, kickT: 0 }
     this.zoom = 0
     this.zoomAmt = 0.3 // how far a full aim narrows the view: set from the gun in hand
-    this.lowHp = 0 // 0..1: how hurt the player is, for the red edge of the view
     this.fxWorldDt = 0
     this.baseFov = 78
     this.railMat = new THREE.MeshStandardMaterial({ color: 0x19c3c3, emissive: 0x0aa3a8, emissiveIntensity: 0.7, roughness: 0.3, metalness: 0.5 })
@@ -862,7 +861,7 @@ export class Renderer {
     u.uRewind.value = post.rewind || 0
     u.uFF.value = post.ff || 0
     u.uDead.value = post.dead || 0
-    u.uHit.value = Math.max(this.fx.hit, this.lowHp * 0.7)
+    u.uHit.value = this.fx.hit
     u.uFlash.value = this.fx.flash
     this.sky.position.copy(this.camera.position)
     // the Backrooms' faulty lights: mostly on, now and then a stutter

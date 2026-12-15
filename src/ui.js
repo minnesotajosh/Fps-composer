@@ -1,7 +1,7 @@
 import { LEVELS, TUTORIAL, starsFor, totalStars } from './sim/levels.js'
 import { ACTIONS, keyName, keyFor, rebind, defaultBinds } from './bindings.js'
 import { SCHEMA } from './settings.js'
-import { TPS, COMBO_WINDOW, KIND_LABEL, BT_MAX, WEAPONS, HP_MAX } from './sim/sim.js'
+import { TPS, COMBO_WINDOW, KIND_LABEL, BT_MAX, WEAPONS } from './sim/sim.js'
 
 const WEAPON_NAME = { pistol: 'pistol', shotgun: 'shotgun', rifle: 'sniper rifle', ar: 'assault rifle', boomerang: 'boomerang' }
 
@@ -66,14 +66,6 @@ class Hud {
     c.textContent = text
     c.className = 'callout'; void c.offsetWidth
     c.className = 'callout on n' + Math.min(n, 5)
-  }
-  // which way a hit came from, as a red arc at the edge of the crosshair
-  hurt(ev, yaw) {
-    const ang = Math.atan2(-ev.dx, -ev.dz) - yaw // the bearing back toward the shooter
-    const h = $('hurtDir')
-    h.style.transform = `translate(-50%, -50%) rotate(${(-ang * 180 / Math.PI).toFixed(1)}deg)`
-    h.classList.remove('on'); void h.offsetWidth
-    h.classList.add('on')
   }
   scope(kind) {
     if (this.scopeKind === kind) return
@@ -184,13 +176,6 @@ class Hud {
     this.set('comboText', live ? `COMBO <b>x${mult}</b>` : '')
     $('comboText').classList.toggle('hot', live && mult >= 3)
     const me = s.actors.find((a) => a.kind === 'player')
-    // health
-    const hp = me ? Math.max(0, me.hp) : 0
-    const hpEl = $('hp')
-    const hcls = 'hp' + (hp < 35 ? ' low' : hp < HP_MAX ? ' hurt' : '')
-    if (hpEl.className !== hcls) hpEl.className = hcls
-    hpEl.querySelector('i').style.transform = `scaleX(${(hp / HP_MAX).toFixed(3)})`
-    this.set('hpNum', String(Math.ceil(hp)))
     const w = me && me.weapon
     this.set('weapon', w ? esc(WEAPON_NAME[w.type] || w.type) + (WEAPONS[w.type].burst ? ' <small>burst</small>' : '') : 'fists')
     let am = ''

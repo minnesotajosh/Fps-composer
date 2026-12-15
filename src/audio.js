@@ -242,7 +242,6 @@ export class Audio {
   newBest() { [784, 988, 1175, 1568].forEach((f, i) => this.tone({ f0: f, f1: f, type: 'triangle', peak: 0.1, dec: 0.4, delay: i * 0.08 })) }
   // a round landing: a headshot rings higher
   hit(head) { this.tone({ f0: head ? 1900 : 1300, f1: head ? 2400 : 1100, type: 'triangle', peak: head ? 0.14 : 0.08, dec: head ? 0.09 : 0.05 }) }
-  hurt() { this.tone({ f0: 160, f1: 70, type: 'sawtooth', peak: 0.22, dec: 0.18 }); this.noiseHit({ freq: 350, type: 'lowpass', peak: 0.35, dec: 0.14 }) }
   multi(n) { [0, 4, 7, 12, 16].slice(0, Math.min(5, n + 1)).forEach((s, i) => this.tone({ f0: 523 * 2 ** (s / 12), f1: 523 * 2 ** (s / 12), type: 'square', peak: 0.06, dec: 0.18, delay: i * 0.05 })) }
   bcatch() { this.tone({ f0: 700, f1: 1100, type: 'triangle', peak: 0.12, dec: 0.07 }); this.noiseHit({ freq: 900, peak: 0.15, dec: 0.05 }) }
   swing() { this.noiseHit({ freq: 600, q: 0.6, peak: 0.3, dec: 0.15, rate: 0.8 }) }

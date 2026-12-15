@@ -288,14 +288,7 @@ body.directing .hud-bl, body.directing .hud-bc, body.directing #crosshair { disp
 .intro-go { display: flex; gap: 12px; align-items: stretch; margin-bottom: 8px; }
 .intro-go .btn:not(.huge) { min-width: 140px; }
 
-/* health: a bar above the weapon, red when low */
-.hp { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-bottom: 8px; font: 800 11px var(--mono); letter-spacing: 0.14em; color: var(--dim); text-shadow: var(--hs); }
-.hp-bar { width: 170px; height: 8px; background: rgba(21, 23, 28, 0.14); }
-.hp-bar i { display: block; height: 100%; background: var(--ink); transform-origin: left; transition: transform 0.12s; }
-.hp b { font: 900 18px var(--mono); color: var(--ink); min-width: 36px; text-align: right; }
-.hp.hurt .hp-bar i { background: var(--accent); }
-.hp.low .hp-bar i { background: var(--warn); animation: blink 0.5s infinite; }
-.hp.low b { color: var(--warn); }
+
 .weapon small { font-size: 10px; color: var(--accent); margin-left: 4px; }
 .ammo .pips { display: flex; gap: 4px; }
 .ammo .pips.many { gap: 2px; }
@@ -314,9 +307,6 @@ body.directing .hud-bl, body.directing .hud-bc, body.directing #crosshair { disp
 .dmg { position: absolute; transform: translate(-50%, -50%); font: 800 15px var(--mono); color: var(--ink); text-shadow: 0 0 6px #fff, 0 1px 0 #fff; pointer-events: none; animation: dmg 0.7s ease-out forwards; }
 .dmg.head { color: #e0261c; font-size: 19px; }
 @keyframes dmg { 0% { opacity: 1; margin-top: 0; } 100% { opacity: 0; margin-top: -40px; } }
-#hurtDir { position: absolute; left: 50%; top: 50%; width: 220px; height: 220px; border-radius: 50%; border-top: 6px solid rgba(224, 38, 28, 0.85); opacity: 0; pointer-events: none; transform: translate(-50%, -50%); }
-#hurtDir.on { animation: hurtDir 0.9s ease-out; }
-@keyframes hurtDir { 0% { opacity: 1; } 100% { opacity: 0; } }
 
 /* multi-kill callouts */
 .callout { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font: 900 clamp(26px, 4vw, 52px) system-ui; letter-spacing: 0.12em; color: var(--ink); text-shadow: 0 0 18px rgba(255, 255, 255, 0.95); opacity: 0; pointer-events: none; }

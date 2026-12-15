@@ -12,14 +12,14 @@ export const ACT = { FIRE: 1, THROW: 2, PICK: 4, FF: 8, KICK: 16, SLIDE: 32, RAI
 export const FIELDS = 6 // x, z, yaw, pitch, act, y (feet height)
 
 // Ammo is endless, but magazines are not. ammo: rounds in a full magazine. reload: ticks to
-// reload. dmg: a player round's damage (a headshot does HEAD_MULT times that). eDmg: an enemy
-// round's damage to you. zoom: how far aiming narrows the view (0..1 of the field of view).
+// reload. dmg: a player round's damage (a headshot does HEAD_MULT times that). An enemy round
+// still kills you outright. zoom: how far aiming narrows the view (0..1 of the field of view).
 // burst: rounds one pull of the trigger fires, burstGap ticks apart.
 export const WEAPONS = {
-  pistol: { ammo: 12, reload: 50, cd: 12, pSpeed: 46, eSpeed: 15, pellets: 1, spread: 0, dmg: 48, eDmg: 25, zoom: 0.3 },
-  shotgun: { ammo: 6, reload: 70, cd: 40, pSpeed: 38, eSpeed: 13, pellets: 6, spread: 0.075, dmg: 24, eDmg: 12, zoom: 0.25 },
-  rifle: { ammo: 5, reload: 80, cd: 34, pSpeed: 90, eSpeed: 42, pellets: 1, spread: 0, dmg: 110, eDmg: 70, zoom: 0.8 },
-  ar: { ammo: 30, reload: 65, cd: 22, pSpeed: 62, eSpeed: 20, pellets: 1, spread: 0, dmg: 30, eDmg: 15, zoom: 0.55, burst: 3, burstGap: 4 },
+  pistol: { ammo: 12, reload: 50, cd: 12, pSpeed: 46, eSpeed: 15, pellets: 1, spread: 0, dmg: 48, zoom: 0.3 },
+  shotgun: { ammo: 6, reload: 70, cd: 40, pSpeed: 38, eSpeed: 13, pellets: 6, spread: 0.075, dmg: 24, zoom: 0.25 },
+  rifle: { ammo: 5, reload: 80, cd: 34, pSpeed: 90, eSpeed: 42, pellets: 1, spread: 0, dmg: 110, zoom: 0.8 },
+  ar: { ammo: 30, reload: 65, cd: 22, pSpeed: 62, eSpeed: 20, pellets: 1, spread: 0, dmg: 30, zoom: 0.55, burst: 3, burstGap: 4 },
   // thrown, never loaded: it always flies back to the hand that threw it
   boomerang: { ammo: 1, reload: 1, cd: 12, boomerang: true, zoom: 0.2 },
 }
@@ -30,11 +30,6 @@ const gun = (type, ammo, rl = 0) => ({ type, ammo: ammo ?? WEAPONS[type].ammo, r
 const dropped = (type) => gun(type, Math.max(1, WEAPONS[type].ammo >> 1))
 export const WEAPON_IDS = ['pistol', 'shotgun', 'rifle', 'ar', 'boomerang']
 
-// The player's health. It comes back on its own after REGEN_DELAY ticks without a hit.
-export const HP_MAX = 100
-export const REGEN_DELAY = 150
-export const REGEN = 0.8
-const MELEE_DMG = 45
 
 export const ENEMY = {
   gunner: { speed: 2.1, weapon: 'pistol', range: 17, prefer: 8, windup: 44, cd: 80, cdR: 50, hp: 100 },
@@ -144,7 +139,6 @@ function newActor(s, track, kind, x, z, weapon) {
   return {
     id: s.nextId++, track, kind, alive: true, active: true, x, z, y: 0, px: x, pz: z, py: 0,
     yaw: 0, pitch: 0, act: 0, low: false, spd: 0, cd: 0, punchCd: 0, kickCd: 0, burst: 0, bcd: 0,
-    hp: HP_MAX, hurtTick: -9999,
     weapon: weapon ? gun(weapon.type, Math.min(weapon.ammo, WEAPONS[weapon.type].ammo), weapon.rl) : null,
   }
 }
@@ -316,14 +310,6 @@ function killActor(s, emit, a, dx, dz) {
     a.weapon = null
   }
   emit && emit({ t: 'actorDie', id: a.id, kind: a.kind, x: a.x, y: a.y, z: a.z, dx, dz })
-}
-
-// A hit on the player or a ghost. Health comes back after a while without one.
-function hurtActor(s, emit, a, dmg, dx, dz) {
-  a.hp -= dmg
-  a.hurtTick = s.tick
-  if (a.hp <= 0) { a.hp = 0; killActor(s, emit, a, dx, dz); return }
-  emit && emit({ t: 'hurt', id: a.id, kind: a.kind, dmg, hp: a.hp, dx, dz })
 }
 
 // A round that does not kill outright: it takes health, a headshot HEAD_MULT times as much.
@@ -508,7 +494,7 @@ function stepEnemy(s, level, e, emit) {
         e.cd = def.cd
         emit && emit({ t: 'swing', id: e.id, x: e.x, z: e.z })
         // a swing cannot reach someone standing on a rail or a box
-        if (dist < def.range + 0.5 && tgt.y < 1.0) hurtActor(s, emit, tgt, MELEE_DMG, dx, dz)
+        if (dist < def.range + 0.5 && tgt.y < 1.0) killActor(s, emit, tgt, dx, dz)
       }
       return
     }
@@ -819,7 +805,7 @@ function stepBullets(s, level, emit) {
       b.x = b.x + (qx - b.x) * t; b.y = b.y + (qy - b.y) * t; b.z = b.z + (qz - b.z) * t
       b.life = 0
       const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1
-      if (vkind === 1) hurtActor(s, emit, victim, WEAPONS[b.w].eDmg, b.vx / sp, b.vz / sp)
+      if (vkind === 1) killActor(s, emit, victim, b.vx / sp, b.vz / sp)
       else if (vkind === 3) disarm(s, emit, victim, b.vx / sp, b.vz / sp)
       else if (b.team === 'e') killEnemy(s, emit, victim, 'CROSSFIRE', null, b.vx / sp, b.vy / sp, b.vz / sp, null)
       else {
@@ -1005,10 +991,6 @@ export function step(s, ctx, emit) {
   }
   stepBullets(s, level, emit)
 
-  // health comes back after a while without a hit
-  for (const a of s.actors) {
-    if (a.alive && a.hp < HP_MAX && s.tick - a.hurtTick > REGEN_DELAY) a.hp = Math.min(HP_MAX, a.hp + REGEN)
-  }
   // the bullet-time meter follows the player's SLOW flag
   const me = s.actors[0]
   if (me && me.alive && me.act & ACT.SLOW && s.bt > 0) s.bt = Math.max(0, s.bt - BT_DRAIN)

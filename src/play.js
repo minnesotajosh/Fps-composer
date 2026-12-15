@@ -4,7 +4,7 @@
 // the moment time stopped, then resume from there, as often as you like. Every stop leaves a
 // ghost. Time speed moves on a spring, so every change of pace is elastic.
 import { Session } from './sim/session.js'
-import { ACT, DT, TPS, EYE, EYE_LOW, GRAV, WEAPONS, HP_MAX, finalScore } from './sim/sim.js'
+import { ACT, DT, TPS, EYE, EYE_LOW, GRAV, WEAPONS, finalScore } from './sim/sim.js'
 import { pushOutAbove, groundAt } from './sim/dmath.js'
 import { Tutorial } from './tutorial.js'
 import { starsFor } from './sim/levels.js'
@@ -156,7 +156,6 @@ export class Play {
     // a boomerang in flight leaves the hand empty
     const held = meShown && meShown.weapon && !meShown.weapon.out ? meShown.weapon.type : null
     renderer.zoomAmt = held ? WEAPONS[held].zoom : 0.3
-    renderer.lowHp = meShown && meShown.alive ? Math.max(0, 1 - meShown.hp / HP_MAX - 0.25) / 0.75 : 0
     // the sniper rifle's scope fills the view once it is up to the eye
     const scoped = held === 'rifle' && this.aim > 0.8 && !this.frozen
     ui.hud.scope(scoped ? 'sniper' : held === 'ar' && this.aim > 0.7 && !this.frozen ? 'dot' : null)
@@ -601,9 +600,6 @@ export class Play {
         break
       case 'hit':
         if (ev.mine) { ui.hud.hitmark(ev.head ? 'head' : 'body'); ui.hud.damage(ev, renderer); audio.hit(ev.head) }
-        break
-      case 'hurt':
-        if (me && ev.id === me.id) { renderer.fx.hit = Math.max(renderer.fx.hit, 0.35 + ev.dmg / 80); renderer.fx.shake = Math.max(renderer.fx.shake, 0.2); audio.hurt(); ui.hud.hurt(ev, this.ctrl.yaw) }
         break
       case 'bcatch': if (me && ev.id === me.id) { renderer.vm.pick = 0.6; audio.bcatch() } break
       case 'punch': if (me && ev.id === me.id) { renderer.vm.punch = 1; ev.hit ? audio.punch() : audio.whoosh() } break
