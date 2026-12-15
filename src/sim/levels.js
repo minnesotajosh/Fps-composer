@@ -1,5 +1,6 @@
 // Level data. Coordinates in metres; x right, z toward the start camera, yaw 0 looks along -z.
-// Walls are axis-aligned boxes { x0,x1,y0,y1,z0,z1 }.
+// Walls are axis-aligned boxes { x0,x1,y0,y1,z0,z1 }. Rails are grindable bars { x0,z0,x1,z1,y }.
+// Enemies marked passive are training dummies: they turn to watch you and never attack.
 
 function box(cx, cz, w, d, h = 3.2, y0 = 0) {
   return { x0: cx - w / 2, x1: cx + w / 2, y0, y1: y0 + h, z0: cz - d / 2, z1: cz + d / 2 }
@@ -14,6 +15,46 @@ function room(w, d, h = 5) {
   ]
 }
 const deco = (b, kind) => Object.assign(b, { deco: kind })
+
+const rail = (x0, z0, x1, z1, y = 1.0) => ({ x0, z0, x1, z1, y })
+
+// The training hall. Not on the leaderboards; it teaches every control in order.
+export const TUTORIAL = {
+  id: 'tut',
+  name: 'Training',
+  blurb: 'Every move, one at a time. The dummies do not shoot back.',
+  tutorial: true,
+  par: 120,
+  charges: 9,
+  size: [20, 44],
+  spawn: { x: 0, z: 19, yaw: 0 },
+  startWeapon: null,
+  walls: [
+    ...room(20, 44),
+    deco(box(-6, 14.5, 2.6, 2.6, 0.9), 'table'),
+    deco(box(0, 12, 2.2, 1, 0.9), 'table'),
+    deco(box(6.5, -11.6, 2.6, 1, 3.2), 'pillar'),
+    deco(box(5, 8, 1.4, 1.4, 2.2), 'crate'),
+  ],
+  rails: [rail(-7, -4, -7, -18)],
+  pickups: [
+    { type: 'pistol', x: 0, z: 12, y: 0.95 },
+    { type: 'shotgun', x: -2.5, z: 3, y: 0.1 },
+    { type: 'pistol', x: 2.5, z: -3, y: 0.1 },
+    { type: 'rifle', x: -5, z: -2.5, y: 0.1 },
+    { type: 'pistol', x: 2, z: -12, y: 0.1 },
+  ],
+  enemies: [
+    { type: 'gunner', x: 0, z: 5, passive: true },
+    { type: 'gunner', x: 5, z: 2, passive: true },
+    { type: 'rusher', x: -4, z: 0, passive: true },
+    { type: 'rusher', x: 0, z: -6, passive: true },
+    { type: 'gunner', x: 6.5, z: -9.2, passive: true },
+    { type: 'shotgunner', x: -2.5, z: -14, passive: true },
+    { type: 'gunner', x: -4, z: -19, passive: true },
+  ],
+  hints: [],
+}
 
 export const LEVELS = [
   {
@@ -41,7 +82,7 @@ export const LEVELS = [
     hints: [
       'Move to make time flow. Stand still and the world almost stops.',
       'Press Q to stop time. Drag the view to look around, then press Q to resume.',
-      'Click to shoot. Empty-handed, click to punch. Right-click throws your gun.',
+      'Click to shoot. Empty-handed, click to punch. F kicks them into the air. G throws your gun.',
       'While stopped, drag the slider back to rewind. Every stop leaves a ghost of you.',
     ],
   },
@@ -63,6 +104,7 @@ export const LEVELS = [
       deco(box(0, -11, 3, 1, 1.2), 'table'),
       deco(box(0, 11, 3, 1, 1.2), 'table'),
     ],
+    rails: [rail(0, 8, 0, -8)],
     pickups: [{ type: 'shotgun', x: 4.5, z: 0, y: 0.1 }],
     enemies: [
       { type: 'gunner', x: -3, z: -14 },
@@ -72,7 +114,7 @@ export const LEVELS = [
       { type: 'shotgunner', x: 0, z: -15, t: 5 },
       { type: 'shotgunner', x: 0, z: 15, t: 5 },
     ],
-    hints: ['Enemy bullets kill enemies. Crossfire kills score triple.', 'Shoot a bullet out of the air for a PARRY.'],
+    hints: ['Enemy bullets kill enemies. Crossfire kills score triple.', 'Shoot a bullet out of the air for a PARRY.', 'Jump onto the rail and grind it: kills on a rail score ×1.5.'],
   },
   {
     id: 'l3',
@@ -93,6 +135,7 @@ export const LEVELS = [
       deco(box(-3, 8, 2.4, 0.8, 0.9), 'table'),
       deco(box(3, 8, 2.4, 0.8, 0.9), 'table'),
     ],
+    rails: [rail(-6, -5.2, 6, -5.2), rail(-6, 4.6, 6, 4.6)],
     pickups: [
       { type: 'pistol', x: -3, z: 8, y: 0.95 },
       { type: 'shotgun', x: 3, z: 8, y: 0.95 },
@@ -107,7 +150,7 @@ export const LEVELS = [
       { type: 'gunner', x: -11, z: 11, t: 11 },
       { type: 'gunner', x: 11, z: 11, t: 11 },
     ],
-    hints: ['Kills within 2.5 seconds of each other chain a combo, up to x5.'],
+    hints: ['Kills within 2.5 seconds of each other chain a combo, up to x5. Stunts (kicks, disarms, juggles) keep a chain alive.', 'Rushers cannot reach you on a rail or a table.'],
   },
   {
     id: 'l4',
@@ -129,6 +172,7 @@ export const LEVELS = [
       deco(box(-14, 12, 2, 2, 2.4), 'crate'),
       deco(box(14, 12, 2, 2, 2.4), 'crate'),
     ],
+    rails: [rail(-14.6, 9, -14.6, -12, 1.1)],
     pickups: [{ type: 'rifle', x: -12, z: 14, y: 0.1 }],
     enemies: [
       { type: 'sniper', x: -15, z: -15 },
@@ -159,6 +203,7 @@ export const LEVELS = [
       deco(box(0, -12, 8, 0.8, 1.0), 'table'),
       deco(box(0, 12, 8, 0.8, 1.0), 'table'),
     ],
+    rails: [rail(-10.5, 8, -10.5, -8), rail(10.5, -8, 10.5, 8)],
     pickups: [
       { type: 'pistol', x: -2, z: 1.5, y: 0.1 },
       { type: 'pistol', x: 2, z: 1.5, y: 0.1 },
@@ -182,4 +227,4 @@ export const LEVELS = [
   },
 ]
 
-export const levelById = (id) => LEVELS.find((l) => l.id === id)
+export const levelById = (id) => (id === TUTORIAL.id ? TUTORIAL : LEVELS.find((l) => l.id === id))

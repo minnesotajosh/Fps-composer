@@ -3,9 +3,10 @@
 
 import { FIELDS, WEAPON_IDS } from './sim.js'
 import { qPos, dqPos, qYaw, dqYaw, qPitch, dqPitch } from './dmath.js'
-import { LEVELS } from './levels.js'
+import { LEVELS, TUTORIAL } from './levels.js'
+const ALL = [...LEVELS, TUTORIAL]
 
-const MAGIC = 'PX1'
+const MAGIC = 'PX2' // PX1 codes predate jumping, kicks and rails and no longer re-simulate
 
 class W {
   constructor() { this.b = new Uint8Array(4096); this.n = 0 }
@@ -42,7 +43,7 @@ function unb64url(str) {
 
 export async function encodeReplay({ levelId, tracks, endTick, score, chargesUsed, name, ghosts = [] }) {
   const w = new W()
-  w.uv(LEVELS.findIndex((l) => l.id === levelId))
+  w.uv(ALL.findIndex((l) => l.id === levelId))
   w.uv(endTick)
   w.uv(score)
   w.uv(chargesUsed)
@@ -72,7 +73,7 @@ export async function encodeReplay({ levelId, tracks, endTick, score, chargesUse
   const gs = ghosts.slice(0, 32)
   w.uv(gs.length)
   for (const g of gs) {
-    w.uv(g.tick); w.sv(qPos(g.x)); w.sv(qPos(g.z)); w.uv(qYaw(g.yaw)); w.sv(qPitch(g.pitch))
+    w.uv(g.tick); w.sv(qPos(g.x)); w.sv(qPos(g.z)); w.sv(qPos(g.y || 0)); w.uv(qYaw(g.yaw)); w.sv(qPitch(g.pitch))
     w.uv(g.w ? WEAPON_IDS.indexOf(g.w) + 1 : 0)
   }
   const z = await pipe(w.out(), new CompressionStream('deflate-raw'))
@@ -81,10 +82,11 @@ export async function encodeReplay({ levelId, tracks, endTick, score, chargesUse
 
 export async function decodeReplay(code) {
   code = code.trim().replace(/^.*[#?&]replay=/, '')
+  if (code.startsWith('PX1.')) throw new Error('This replay is from an older version of the game')
   if (!code.startsWith(MAGIC + '.')) throw new Error('Not a replay code')
   const raw = await pipe(unb64url(code.slice(MAGIC.length + 1)), new DecompressionStream('deflate-raw'))
   const r = new R(raw)
-  const level = LEVELS[r.uv()]
+  const level = ALL[r.uv()]
   if (!level) throw new Error('Unknown level')
   const endTick = r.uv(), score = r.uv(), chargesUsed = r.uv()
   let name = ''
@@ -113,8 +115,8 @@ export async function decodeReplay(code) {
   if (r.i < raw.length) {
     const ng = Math.min(32, r.uv())
     for (let k = 0; k < ng; k++) {
-      const tick = r.uv(), x = dqPos(r.sv()), z = dqPos(r.sv()), yaw = dqYaw(r.uv()), pitch = dqPitch(r.sv()), wi = r.uv()
-      ghosts.push({ tick, x, z, yaw, pitch, w: wi ? WEAPON_IDS[wi - 1] : null })
+      const tick = r.uv(), x = dqPos(r.sv()), z = dqPos(r.sv()), y = dqPos(r.sv()), yaw = dqYaw(r.uv()), pitch = dqPitch(r.sv()), wi = r.uv()
+      ghosts.push({ tick, x, z, y, yaw, pitch, w: wi ? WEAPON_IDS[wi - 1] : null })
     }
   }
   return { level, endTick, score, chargesUsed, name, tracks, ghosts }

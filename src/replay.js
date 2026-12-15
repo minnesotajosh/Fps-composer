@@ -1,6 +1,6 @@
 // Replay viewer: re-simulates the final timeline at full speed, with a director camera
 // that cuts to slow-motion kill shots. The same view feeds the video recorder.
-import { createState, step, DT, TPS, EYE } from './sim/sim.js'
+import { createState, step, DT, TPS, eyeOf } from './sim/sim.js'
 import { ENEMY_COLORS } from './render/models.js'
 
 export const CAMS = ['director', 'fp', 'chase', 'orbit']
@@ -56,7 +56,7 @@ export class ReplayView {
           const l = Math.hypot(ax, az) || 1
           const side = (ev.id % 2 ? 1 : -1)
           this.shot = {
-            t: 1.3, x: ev.x, z: ev.z,
+            t: 1.3, x: ev.x, z: ev.z, y: ev.y || 0,
             cx: ev.x - (ax / l) * 2.2 + (-az / l) * 3.2 * side, cz: ev.z - (az / l) * 2.2 + (ax / l) * 3.2 * side,
           }
           this.slow = 1.1
@@ -115,14 +115,15 @@ export class ReplayView {
     renderer.sync(this.state, alpha, { showSelf: !fp })
     if (p) {
       const px = p.px + (p.x - p.px) * alpha, pz = p.pz + (p.z - p.pz) * alpha
+      const py = (p.py ?? p.y) + (p.y - (p.py ?? p.y)) * alpha
       if (fp) {
-        renderer.setCamera(px, EYE, pz, p.yaw, p.pitch)
+        renderer.setCamera(px, eyeOf(p) - p.y + py, pz, p.yaw, p.pitch)
       } else if (this.shot) {
-        renderer.lookAt(this.shot.cx, 1.5, this.shot.cz, this.shot.x, 1.2, this.shot.z)
+        renderer.lookAt(this.shot.cx, 1.5 + this.shot.y * 0.7, this.shot.cz, this.shot.x, 1.2 + this.shot.y, this.shot.z)
       } else if (this.cam === 'chase') {
         const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw)
         const back = 3.4
-        renderer.lookAt(px - fx * back + fz * 0.6, 2.4, pz - fz * back - fx * 0.6, px + fx * 6, 1.3, pz + fz * 6)
+        renderer.lookAt(px - fx * back + fz * 0.6, 2.4 + py, pz - fz * back - fx * 0.6, px + fx * 6, 1.3 + py, pz + fz * 6)
       } else {
         this.orbitA += dt * 0.12
         const [w, d] = this.level.size

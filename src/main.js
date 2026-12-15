@@ -7,7 +7,7 @@ import { ReplayView } from './replay.js'
 import { Recorder, canRecord } from './recorder.js'
 import { platform, loadSave, writeSave } from './platform.js'
 import { LEVELS, levelById } from './sim/levels.js'
-import { createState, step, finalScore } from './sim/sim.js'
+import { createState, step, finalScore, FIELDS } from './sim/sim.js'
 import { encodeReplay, decodeReplay } from './sim/codec.js'
 
 class App {
@@ -39,7 +39,7 @@ class App {
 
     // resuming from the director slider needs pointer lock, which needs a key or click gesture
     addEventListener('keydown', (e) => {
-      if (this.state === 'play' && !this.paused && this.play && this.play.frozen && !e.repeat && ['KeyQ', 'Space', 'Enter'].includes(e.code)) {
+      if (this.state === 'play' && !this.paused && this.play && this.play.frozen && !e.repeat && ['KeyQ', 'Enter'].includes(e.code)) {
         e.preventDefault()
         this.resumeFromDirector()
       }
@@ -74,8 +74,7 @@ class App {
     this.input.invert = !!st.invert
     this.audio.volume = st.volume ?? 0.8
     this.audio.applyGain()
-    this.renderer.camera.fov = st.fov ?? 78
-    this.renderer.camera.updateProjectionMatrix()
+    this.renderer.baseFov = st.fov ?? 78
     if (this.quality !== (st.quality || 'med')) { this.quality = st.quality || 'med'; this.renderer.setQuality(this.quality) }
     writeSave(this.save)
   }
@@ -194,7 +193,7 @@ class App {
     const prev = this.save.best[level.id]
     const newBest = !prev || res.total > prev.score
     const rep = {
-      level, tracks: session.ctx.tracks.map((t) => ({ ...t, data: t.data.slice(0, Math.max(1, t.len) * 5) })),
+      level, tracks: session.ctx.tracks.map((t) => ({ ...t, data: t.data.slice(0, Math.max(1, t.len) * FIELDS) })),
       endTick: s.tick, score: res.total, chargesUsed: session.chargesUsed, name: platform.handle || '', ghosts: ghosts.filter((g) => g.tick <= s.tick),
     }
     this.lastRun = rep
@@ -222,6 +221,14 @@ class App {
       if (code) this.save.replays[level.id] = code
       writeSave(this.save)
     }
+    if (level.tutorial) {
+      this.unlock('trained')
+      this.save.trained = true
+      writeSave(this.save)
+      this.lastInfo.status = 'Training scores stay on this device. Level 1 is next.'
+      this.ui.status(this.lastInfo.status)
+      return
+    }
     if (LEVELS.every((l) => this.save.best[l.id])) this.unlock('campaign')
     const meta = { level: level.id, duration_ms: Math.round(res.secs * 1000), combo: s.score.maxCombo, label: `${session.chargesUsed} rewinds` }
     const sub = await platform.submit(level.id, res.total, meta)
@@ -237,7 +244,7 @@ class App {
   // ---------------- replays ----------------
   saveReplayFile() {
     const code = this.lastInfo && this.lastInfo.code
-    if (!code || !code.startsWith('PX1.')) { this.ui.status('The replay is still encoding.'); return }
+    if (!code || !code.startsWith('PX2.')) { this.ui.status('The replay is still encoding.'); return }
     const r = this.lastRun
     this.ui.download(new Blob([code + '\n'], { type: 'text/plain' }), `paradox-shift-${r.level.id}-${r.score}.pxr`)
     this.ui.status(`Saved a ${(code.length / 1024).toFixed(1)} KB replay file.`)

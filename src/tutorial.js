@@ -1,0 +1,81 @@
+// The Training level's checklist. Steps can be done in any order; the first one not yet
+// done is shown large. Everything is read from the player's controller and sim events,
+// so nothing here changes how the level plays or replays.
+
+const K = (k) => `<kbd>${k}</kbd>`
+
+const STEPS = [
+  { id: 'move', short: 'Move', text: `${K('W')}${K('A')}${K('S')}${K('D')} to move. Time only flows while you move: stand still and it almost stops.`, done: (t) => t.walked > 4 },
+  { id: 'sprint', short: 'Sprint', text: `Hold ${K('Shift')} while moving forward to sprint.`, done: (t) => t.sprintT > 0.7 },
+  { id: 'jump', short: 'Jump', text: `${K('Space')} jumps. Hop up onto the low block on your left.`, done: (t) => t.c.grounded && t.c.y > 0.5 },
+  { id: 'pick', short: 'Pick up a gun', text: `Walk over the pistol on the table to pick it up. ${K('E')} swaps your gun for one on the floor.`, done: (t) => !!(t.me && t.me.weapon) },
+  { id: 'shoot', short: 'Shoot', text: `Click to shoot a dummy. Hold ${K('Right mouse')} to aim more precisely.`, done: (t) => t.s.score.kills > 0 },
+  { id: 'disarm', short: 'Disarm', text: 'Shoot the gun out of a dummy’s hand: aim at the gun, not the body. It drops the gun and can only punch after that.', done: (t) => t.kinds.DISARM },
+  { id: 'kick', short: 'Kick', text: `${K('F')} kicks. Walk right up to a dummy and kick it into the air.`, done: (t) => t.kinds.LAUNCH || t.kinds.TACKLE },
+  { id: 'juggle', short: 'Juggle', text: 'Shoot a dummy while it is in the air. Body hits keep it up (JUGGLE); the third hit or a headshot kills.', done: (t) => t.flags.juggle },
+  { id: 'slide', short: 'Slide tackle', text: `Sprint, then press ${K('C')} to slide. Slide into a dummy to knock it off its feet.`, done: (t) => t.kinds.TACKLE },
+  { id: 'slam', short: 'Wall slam', text: 'Kick a dummy into a wall or the pillar on the right for a WALL SLAM.', done: (t) => t.kinds.SLAM },
+  { id: 'rail', short: 'Grind a rail', text: `Jump onto the glowing rail on the left and grind it. ${K('Space')} jumps off. Kills on a rail score ×1.5.`, done: (t) => t.flags.rail },
+  { id: 'stop', short: 'Stop and rewind', text: `Press ${K('Q')} to stop time. Drag the slider at the bottom back a little, then press ${K('Q')} again to resume from there.`, done: (t) => t.session.chargesUsed > 0 },
+  { id: 'finish', short: 'Clear the hall', text: `Finish the last dummies. Kills within 2.5 s chain a combo; mixing kinds pays more. ${K('G')} throws your gun. Out of dummies? Stop time and rewind.`, done: (t) => t.s.cleared },
+]
+
+export class Tutorial {
+  constructor(play) {
+    this.play = play
+    this.walked = 0
+    this.sprintT = 0
+    this.flags = {}
+    this.done = new Set()
+    this.key = ''
+    this.el = document.getElementById('tut')
+    this.el.classList.add('on')
+    this.render()
+  }
+
+  get c() { return this.play.ctrl }
+  get me() { return this.play.me }
+  get s() { return this.play.state }
+  get session() { return this.play.session }
+  get kinds() { return this.s.score.kinds }
+
+  update(dt) {
+    const p = this.play
+    if (p.mode === 'play') {
+      const sp = Math.hypot(this.c.vx, this.c.vz)
+      this.walked += sp * dt
+      if (this.c.sprint && sp > 5) this.sprintT += dt
+      if (this.c.rail) this.flags.rail = true
+    }
+    let changed = false
+    for (const st of STEPS) {
+      if (this.done.has(st.id)) continue
+      if (st.done(this)) {
+        this.done.add(st.id)
+        changed = true
+        if (st.id !== 'finish') this.play.app.audio.step(true)
+        this.play.app.platform.track('tutorial_step', { step: st.id })
+      }
+    }
+    if (changed) {
+      this.el.classList.remove('ping'); void this.el.offsetWidth; this.el.classList.add('ping')
+      this.render()
+    }
+  }
+
+  onEvent(ev) {
+    if (ev.t === 'points' && (ev.kind === 'BOUNCE' || ev.kind === 'JUGGLE' || ev.kind === 'AIRSHOT')) this.flags.juggle = true
+  }
+
+  onResume() {}
+
+  render() {
+    const cur = STEPS.find((s) => !this.done.has(s.id))
+    const n = this.done.size
+    this.el.innerHTML = `<h4><span>TRAINING</span><span>${n}/${STEPS.length}</span></h4>
+      <div class="now">${cur ? cur.text : 'All done. Clear the hall to finish.'}</div>
+      <ol>${STEPS.map((s) => `<li class="${this.done.has(s.id) ? 'done' : s === cur ? 'cur' : ''}">${s.short}</li>`).join('')}</ol>`
+  }
+
+  dispose() { this.el.classList.remove('on'); this.el.innerHTML = '' }
+}

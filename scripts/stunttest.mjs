@@ -1,0 +1,84 @@
+// Scripted stunts in the Training hall: disarm, kick + juggle, wall slam, slide tackle and a
+// rail kill. Each must register, and the replay code must reproduce the run exactly.
+import { TUTORIAL } from '../src/sim/levels.js'
+import { Session } from '../src/sim/session.js'
+import { step, ACT, createState, gunSphere } from '../src/sim/sim.js'
+import { encodeReplay, decodeReplay } from '../src/sim/codec.js'
+
+const S = new Session(TUTORIAL)
+let x = 0, z = 19, y = 0, yaw = 0, pitch = 0
+const log = []
+const emit = (ev) => { if (ev.t === 'points') log.push(ev.label) }
+const tick = (act = 0, n = 1) => { for (let i = 0; i < n; i++) S.advance(x, z, yaw, pitch, i === 0 ? act : 0, emit, y) }
+const eye = (low) => y + (low ? 0.95 : 1.6)
+function aimAt(tx, ty, tz, low) {
+  const dx = tx - x, dy = ty - eye(low), dz = tz - z
+  yaw = Math.atan2(-dx, -dz)
+  pitch = Math.atan2(dy, Math.hypot(dx, dz))
+}
+const enemyAt = (ex, ez) => S.state.enemies.find((e) => Math.abs(e.x - ex) < 0.6 && Math.abs(e.z - ez) < 0.6 && e.alive)
+const kinds = () => S.state.score.kinds
+let fail = 0
+const expect = (name, ok) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`); if (!ok) fail++ }
+
+// pick up the pistol on the table
+x = 0; z = 12.4; tick(0, 10)
+expect('picked up pistol', S.player.weapon && S.player.weapon.type === 'pistol')
+
+// disarm: shoot the gun in the second dummy's hand
+x = 5; z = 6
+tick(0, 20)
+const dB = enemyAt(5, 2)
+const g = gunSphere(dB)
+aimAt(g[0], g[1], g[2])
+tick(ACT.FIRE); tick(0, 20)
+expect('disarm', kinds().DISARM === 1 && dB.alive && !S.state.enemies.find((e) => e.id === dB.id).weapon)
+
+// kick the rusher dummy up and juggle it with the pistol
+x = -4; z = 1.5; yaw = 0; pitch = 0
+tick(0, 30)
+const cId = enemyAt(-4, 0).id
+tick(ACT.KICK)
+expect('kick launches', kinds().LAUNCH === 1 && S.state.enemies.find((e) => e.id === cId).air)
+for (let i = 0; i < 90; i++) {
+  const e = S.state.enemies.find((q) => q.id === cId)
+  if (!e.alive) break
+  const lead = Math.hypot(e.x - x, e.z - z) / 46
+  aimAt(e.x + e.vx * lead, e.y + 1.15 + e.vy * lead, e.z + e.vz * lead)
+  tick(S.player.cd <= 0 ? ACT.FIRE : 0)
+}
+expect('juggle (bounces then a juggle or airshot kill)', log.some((l) => l.startsWith('JUGGLE ×')) && (kinds().JUGGLE || kinds().AIRSHOT))
+
+// wall slam: kick the dummy in front of the pillar into it
+x = 6.5; z = -7.6; yaw = 0; pitch = 0
+tick(0, 30)
+tick(ACT.KICK); tick(0, 60)
+expect('wall slam', kinds().SLAM === 1)
+
+// slide tackle: run low and fast into the dummy in the middle
+x = 0; z = -2; yaw = 0; pitch = 0
+tick(0, 30)
+for (let i = 0; i < 30; i++) { z -= 9.5 / 60; tick(ACT.SLIDE) }
+expect('slide tackle', kinds().TACKLE === 1)
+tick(0, 120)
+
+// grind the rail and shoot from it
+x = -7; z = -5; y = 1.0
+for (let i = 0; i < 70; i++) {
+  z -= 8.5 / 60
+  const e = enemyAt(-2.5, -14)
+  if (e) aimAt(e.x, e.y + 1.2, e.z)
+  S.advance(x, z, yaw, pitch, ACT.RAIL | (i === 40 ? ACT.FIRE : 0), emit, y)
+}
+y = 0
+expect('rail kill', kinds().GRIND >= 1)
+console.log('  events:', log.join(' | '))
+
+const s = S.state
+const code = await encodeReplay({ levelId: TUTORIAL.id, tracks: S.ctx.tracks, endTick: s.tick, score: s.score.total, chargesUsed: 0, name: 'stunts' })
+const r = await decodeReplay(code)
+const rs = createState(r.level)
+const ctx = { level: r.level, tracks: r.tracks }
+while (rs.tick < r.endTick) step(rs, ctx, null)
+expect(`replay reproduces stunts (${code.length} B, score ${s.score.total})`, JSON.stringify(rs.score) === JSON.stringify(s.score) && r.level.id === 'tut')
+if (fail) process.exit(1)

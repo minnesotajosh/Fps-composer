@@ -9,26 +9,47 @@ a **ghost**, a see-through copy of you frozen where you stopped. You go for the 
 combos, kill variety and speed. The final timeline plays back as a replay that can be watched with a
 director camera, recorded to a video file, or shared as a short code.
 
+Fights are built from **stunts**: kick enemies into the air and juggle them with gunfire, shoot the
+gun out of a hand, slide-tackle someone off their feet, kick them into a wall, or grind a rail while
+you shoot. New players start in **Training**, a hall of dummies that do not shoot back, with a
+checklist that teaches every control and mechanic in turn.
+
 ## Controls
 
 | Input | Action |
 | --- | --- |
 | WASD / arrows | Move (time flows as you move) |
-| Mouse | Aim |
+| Shift | Sprint |
+| Space | Jump; jump onto a glowing rail to grind it, and again to jump off |
+| C | Crouch; press while sprinting to slide |
+| Mouse | Look |
 | Left click | Shoot, or punch when empty-handed |
-| Right click / G | Throw your weapon (kills on hit) |
+| Right click (hold) | Aim (zoom) |
+| F | Kick |
+| G / middle click | Throw your weapon (kills on hit) |
 | E | Swap for a weapon on the floor |
-| Q / Space | Stop / resume time |
+| Q | Stop / resume time |
 | While stopped: drag slider, A/D, Home/End | Move through time, from the level start up to where you stopped |
 | While stopped: drag the view | Look around and aim |
 | Esc | Pause menu |
+
+The layout follows common PC shooter defaults (Space jump, Shift sprint, crouch to slide, F for
+melee). Crouch is C rather than Ctrl because a browser game cannot stop Ctrl+W from closing the tab.
 
 ## Scoring
 
 - Kills chain into a combo while they land within 2.5 s of game time of each other, up to x5.
 - Three different kill types in a row score STYLE x1.5. The first kill of each type scores +250.
 - Kill types: shot, headshot, punch, thrown weapon, crossfire (an enemy's bullet kills another enemy),
-  and parry (shooting a bullet out of the air).
+  wall slam (kicked into a wall), airshot (headshot on an enemy in the air) and juggle (third hit in
+  the air).
+- How you were moving also counts: a kill while sliding scores x1.25, in midair x1.25, on a rail
+  x1.5, and each is a kind of its own for the variety bonus.
+- Stunts score without killing and keep a combo from timing out: launch (kick someone up), tackle
+  (slide into them), disarm (shoot the gun out of a hand; they can only punch after that), juggle
+  hits and parry (shooting a bullet out of the air).
+- Kicked enemies fly, then lie on the ground for a moment. An enemy in flight knocks over anyone it
+  hits. Melee enemies cannot reach you on a rail or a table.
 - End of level: time bonus under par, +400 per unused rewind charge, +1000 for no rewinds, and a
   variety bonus for four or more kill types.
 - Each level has its own OpenGame leaderboard, plus a campaign total.
@@ -37,8 +58,10 @@ director camera, recorded to a video file, or shared as a short code.
 
 The world is a deterministic fixed-step simulation (`src/sim/`). It uses only IEEE-exact operations
 (its own sine and cosine, a seeded PRNG), so the same inputs give bit-identical results in every
-browser. Each actor in the world is driven by a recorded pose track: position, view angles and
-action bits per tick.
+browser. Each actor in the world is driven by a recorded pose track: position, height, view angles
+and action bits (fire, kick, slide, grind, ...) per tick. Jumping, sliding and rail grinding are
+done by the real-time controller in `src/play.js`; the simulation only reads the recorded result, so
+replays reproduce them exactly.
 
 - **Scrubbing** restores a keyframe (kept every 10 ticks) and re-simulates forward to the slider's
   tick, so any moment up to the stop is shown exactly. Resuming earlier truncates the player's track
@@ -57,7 +80,8 @@ action bits per tick.
 npm install
 npm run dev       # local dev server
 npm run build     # static build in dist/
-npm test          # headless check: bot plays every level, replays must re-simulate identically
+npm test          # headless checks: a bot plays every level, a script performs every stunt in
+                  # Training; replays must re-simulate identically
 ```
 
 The OpenGame SDK runs a local stand-in under `npx opengame dev`; under a plain Vite server it

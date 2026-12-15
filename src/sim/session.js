@@ -34,12 +34,12 @@ export class Session {
   get player() { return this.state.actors.find((a) => a.kind === 'player') }
 
   // Record the player's pose for the tick about to run, then run it.
-  advance(x, z, yaw, pitch, act, emit) {
+  advance(x, z, yaw, pitch, act, emit, y = 0) {
     const tr = this.ctx.tracks[0]
     const i = this.state.tick
     ensure(tr, i + 1)
     const o = i * FIELDS
-    tr.data[o] = qPos(x); tr.data[o + 1] = qPos(z); tr.data[o + 2] = qYaw(yaw); tr.data[o + 3] = qPitch(pitch); tr.data[o + 4] = act
+    tr.data[o] = qPos(x); tr.data[o + 1] = qPos(z); tr.data[o + 2] = qYaw(yaw); tr.data[o + 3] = qPitch(pitch); tr.data[o + 4] = act; tr.data[o + 5] = qPos(y)
     tr.len = i + 1
     step(this.state, this.ctx, emit)
     if (this.state.tick % KEY_EVERY === 0) this.keyframes.set(this.state.tick, cloneState(this.state))

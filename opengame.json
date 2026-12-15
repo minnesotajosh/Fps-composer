@@ -2,7 +2,7 @@
   "$schema": "https://opengame.io/schema/opengame.json",
   "title": "Paradox Shift",
   "tagline": "auto",
-  "description": "A time-travel FPS: time moves only when you move. Stop it, scrub it back and forth like a film, leave ghosts of yourself, and share the perfect run.",
+  "description": "A time-travel FPS: time moves only when you move. Kick enemies into the air and juggle them, slide-tackle, grind rails, shoot guns out of hands. Stop time, scrub it back and forth like a film, leave ghosts of yourself, and share the perfect run.",
   "genre": "auto",
   "kind": "game",
   "build": {
@@ -99,6 +99,26 @@
       "id": "director",
       "title": "Director",
       "description": "Record a replay video."
+    },
+    {
+      "id": "trained",
+      "title": "Field ready",
+      "description": "Finish the Training hall."
+    },
+    {
+      "id": "disarm",
+      "title": "Empty hands",
+      "description": "Shoot a gun out of an enemy's hand."
+    },
+    {
+      "id": "juggler",
+      "title": "Keep it up",
+      "description": "Kill an enemy while it is in the air."
+    },
+    {
+      "id": "grinder",
+      "title": "Rail rider",
+      "description": "Kill an enemy while grinding a rail."
     }
   ]
 }

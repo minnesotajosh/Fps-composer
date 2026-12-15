@@ -129,3 +129,22 @@ export function pushOut(walls, x, z, r) {
   }
   return [x, z]
 }
+
+// Like pushOut, but walls whose top is below `feet` are stepped over (bodies in the air, or
+// a player standing on a crate).
+export function pushOutAbove(walls, x, z, r, feet) {
+  const tall = []
+  for (let i = 0; i < walls.length; i++) if (walls[i].y1 > feet && walls[i].y1 >= 0.5) tall.push(walls[i])
+  return pushOut(tall, x, z, r)
+}
+
+// Height of the highest surface under a circle whose top is at most `maxY`.
+export function groundAt(walls, x, z, r, maxY) {
+  let g = 0
+  for (let i = 0; i < walls.length; i++) {
+    const b = walls[i]
+    if (b.y1 > maxY || b.y1 <= g) continue
+    if (x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1) g = b.y1
+  }
+  return g
+}

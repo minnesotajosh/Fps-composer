@@ -1,4 +1,4 @@
-import { LEVELS } from './sim/levels.js'
+import { LEVELS, TUTORIAL } from './sim/levels.js'
 import { TPS, COMBO_WINDOW, KIND_LABEL } from './sim/sim.js'
 
 const $ = (id) => document.getElementById(id)
@@ -31,6 +31,7 @@ class Hud {
     this.shownScore = 0
     $('feed').innerHTML = ''
     $('popups').innerHTML = ''
+    $('tut').classList.remove('on')
     this.banner(null)
     this.toast(null)
   }
@@ -241,13 +242,17 @@ export class UI {
         <div class="n">LEVEL ${i + 1}</div><div class="t">${esc(l.name)}</div><div class="b">${ok ? esc(l.blurb) : 'Clear the previous level to unlock.'}</div>
         <div class="s"><span>${b ? fmt(b.score) : '—'}</span>${b ? `<span class="medal ${grade(l, b.score)}">${grade(l, b.score)}</span>` : ''}</div></button>`
     }).join('')
+    const tb = save.best[TUTORIAL.id]
+    const tutCard = `<button class="lv lv-tut ${save.trained ? '' : 'pulse'}" data-level="${TUTORIAL.id}">
+        <div class="n">START HERE</div><div class="t">${esc(TUTORIAL.name)}</div><div class="b">${esc(TUTORIAL.blurb)}</div>
+        <div class="s"><span>${save.trained ? '✓ done' : 'Learn the moves'}</span></div></button>`
     const total = LEVELS.reduce((a, l) => a + (save.best[l.id] ? save.best[l.id].score : 0), 0)
     $('menu').innerHTML = `
       <div class="col left">
         <div class="logo">PARADOX<span>SHIFT</span></div>
         <div class="who">${handle ? 'Agent ' + esc(handle) : 'Agent unknown'}${total ? ` · campaign ${fmt(total)}` : ''}</div>
         <div class="tag">Time moves only when you move. Stop it whenever you like, then drag time back and forth like a film until you find the moment to strike. Every stop leaves a ghost of you behind, and the final timeline plays back as a replay you can record and share.</div>
-        <div class="levels">${cards}</div>
+        <div class="levels">${tutCard}${cards}</div>
         ${Object.keys(save.replays || {}).length ? `<div class="row"><span class="muted" style="align-self:center">Your best runs:</span>${LEVELS.filter((l) => save.replays[l.id]).map((l) => `<button class="btn small" data-best="${l.id}">▶ ${esc(l.name)}</button>`).join('')}</div>` : ''}
         <div class="row">
           <button class="btn" data-act="watch">Watch a replay code</button>
@@ -255,10 +260,12 @@ export class UI {
         </div>
         <div class="panel">
           <div class="controls">
-            <kbd>WASD</kbd><span><b>Move</b> · time flows as you move</span>
-            <kbd>Mouse</kbd><span><b>Aim</b> · click to shoot, or punch empty-handed</span>
-            <kbd>RMB</kbd><span><b>Throw</b> your weapon (also <kbd>G</kbd>) · <kbd>E</kbd> swap weapon</span>
-            <kbd>Q</kbd><span><b>Stop / resume time</b> (also <kbd>Space</kbd>) · stopped, a slider scrubs time back and forth; resuming earlier costs a rewind charge</span>
+            <kbd>WASD</kbd><span><b>Move</b> · time flows as you move · <kbd>Shift</kbd> sprint</span>
+            <kbd>Space</kbd><span><b>Jump</b> · land on a glowing rail to grind it</span>
+            <kbd>C</kbd><span><b>Crouch</b> · press while sprinting to <b>slide</b> (slide into someone to tackle them)</span>
+            <kbd>Mouse</kbd><span><b>Shoot</b> (or punch empty-handed) · hold <kbd>RMB</kbd> to aim</span>
+            <kbd>F</kbd><span><b>Kick</b> them into the air, then shoot to juggle · <kbd>G</kbd> throw your gun · <kbd>E</kbd> swap</span>
+            <kbd>Q</kbd><span><b>Stop / resume time</b> · stopped, a slider scrubs time back and forth; resuming earlier costs a rewind charge</span>
           </div>
         </div>
       </div>
@@ -267,7 +274,7 @@ export class UI {
           <ul class="board" id="lb"><li class="muted">Loading…</li></ul></div>
         <div class="panel"><h3>Scoring</h3><div class="muted">
           Kills chain into a combo up to <b>x5</b>. Three different kill types in a row score <b>STYLE x1.5</b>. The first of each kind scores <b>+250</b>.
-          Headshots, punches, thrown guns, crossfire, and parried bullets all count as different kinds.
+          Headshots, punches, thrown guns, crossfire, wall slams, airshots and juggles all count as different kinds, and so do kills while sliding, in midair or on a rail. Stunts (launch, tackle, disarm, parry) score without killing and keep a combo alive.
           At the end: <b>time bonus</b> under par, <b>+400</b> per unused charge, <b>+1000</b> for no rewinds at all.</div></div>
       </div>`
     show('menu')
@@ -314,9 +321,9 @@ export class UI {
   results(level, res, info) {
     const el = $('results')
     const g = grade(level, res.total)
-    const kinds = Object.keys(KIND_LABEL).filter((k) => k !== 'ECHO' || info.kinds.ECHO).map((k) => `<span class="${info.kinds[k] ? '' : 'off'}">${KIND_LABEL[k]}${info.kinds[k] > 1 ? ' ×' + info.kinds[k] : ''}</span>`).join('')
+    const kinds = Object.keys(KIND_LABEL).filter((k) => k !== 'BOUNCE' && (k !== 'ECHO' || info.kinds.ECHO)).map((k) => `<span class="${info.kinds[k] ? '' : 'off'}">${KIND_LABEL[k]}${info.kinds[k] > 1 ? ' ×' + info.kinds[k] : ''}</span>`).join('')
     const idx = LEVELS.indexOf(level)
-    const next = LEVELS[idx + 1]
+    const next = LEVELS[idx + 1] // after training (-1) this is level 1
     el.innerHTML = `<div class="card">
       <h2>${esc(level.name)} CLEARED</h2>
       <div class="sub">${res.secs.toFixed(2)}s (par ${level.par}s) · ${info.kills} kills · max combo x${Math.min(1 + 0.5 * (info.maxCombo - 1), 5)} · ${info.rewinds} rewind${info.rewinds === 1 ? '' : 's'} · ${info.ghosts} ghost${info.ghosts === 1 ? '' : 's'}</div>
@@ -358,7 +365,7 @@ export class UI {
   }
   setCode(code) {
     const b = $('codeBox'); if (b) b.value = code
-    const z = $('repSize'); if (z && code && code.startsWith('PX1.')) z.textContent = (code.length / 1024).toFixed(1) + ' KB'
+    const z = $('repSize'); if (z && code && code.startsWith('PX2.')) z.textContent = (code.length / 1024).toFixed(1) + ' KB'
   }
   download(blob, name) {
     const url = URL.createObjectURL(blob)
@@ -390,7 +397,7 @@ export class UI {
     const el = $('modal')
     el.innerHTML = `<div class="card"><h2>Watch a replay</h2><div class="sub">Open a replay file (.pxr) or paste a replay code. The run re-simulates exactly as it was played.</div>
       <div class="row" style="margin-bottom:10px"><label class="btn small" for="watchFile">Open replay file…</label><input id="watchFile" type="file" accept=".pxr,.txt,text/plain" hidden></div>
-      <textarea id="watchBox" placeholder="PX1.…"></textarea><div class="status">${esc(err || '')}</div>
+      <textarea id="watchBox" placeholder="PX2.…"></textarea><div class="status">${esc(err || '')}</div>
       <div class="row" style="margin-top:10px"><button class="btn primary" data-a="go">Watch</button><button class="btn" data-a="close">Close</button></div></div>`
     show('modal')
     el.querySelector('[data-a=go]').onclick = () => this.app.watchCode($('watchBox').value)

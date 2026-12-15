@@ -2,10 +2,17 @@
 // One key stops time and opens the director slider: scrub anywhere from the start of the
 // level up to the moment time stopped, then resume from there. Every stop leaves a ghost.
 import { Session } from './sim/session.js'
-import { ACT, DT, TPS, EYE, finalScore } from './sim/sim.js'
-import { pushOut } from './sim/dmath.js'
+import { ACT, DT, TPS, EYE, EYE_LOW, GRAV, finalScore } from './sim/sim.js'
+import { pushOutAbove, groundAt } from './sim/dmath.js'
+import { Tutorial } from './tutorial.js'
 
 const SPEED = 4.6
+const SPRINT = 6.8
+const CROUCH = 2.4
+const SLIDE_V = 9.6
+const JUMP_V = 6.2
+const RAIL_V = 8.5
+const STEP = 0.35
 const BASE_TS = 0.035
 const MAX_TICKS_PER_FRAME = 6
 const LOOK = 0.0022
@@ -16,7 +23,10 @@ export class Play {
     this.level = level
     this.session = new Session(level)
     const sp = level.spawn
-    this.ctrl = { x: sp.x, z: sp.z, yaw: sp.yaw, pitch: 0, vx: 0, vz: 0 }
+    this.ctrl = { x: sp.x, z: sp.z, y: 0, yaw: sp.yaw, pitch: 0, vx: 0, vz: 0, vy: 0, grounded: true, low: false, slideT: 0, eye: EYE, rail: null, railCd: 0, sprint: false }
+    this.aim = 0
+    this.rec = { x: sp.x, z: sp.z, y: 0 }
+    this.tutorial = null
     this.mode = 'play' // play | frozen | cleared
     this.ts = BASE_TS
     this.accum = 0
@@ -33,6 +43,7 @@ export class Play {
     this.camRoll = 0
     app.renderer.buildLevel(level)
     app.ui.hud.show(level, this.session)
+    if (level.tutorial) this.tutorial = new Tutorial(this)
     app.ui.hud.hint(null)
     app.ui.hud.banner(level.name.toUpperCase(), level.blurb)
     this.introT = 2.4
@@ -59,8 +70,9 @@ export class Play {
     }
 
     if (this.mode === 'play' || this.mode === 'frozen') {
-      this.ctrl.yaw -= mx * LOOK
-      this.ctrl.pitch = Math.max(-1.45, Math.min(1.45, this.ctrl.pitch - my * LOOK))
+      const look = LOOK * (1 - this.aim * 0.45)
+      this.ctrl.yaw -= mx * look
+      this.ctrl.pitch = Math.max(-1.45, Math.min(1.45, this.ctrl.pitch - my * look))
       renderer.vm.swayX = Math.max(-0.04, Math.min(0.04, renderer.vm.swayX - mx * 0.00012))
       renderer.vm.swayY = Math.max(-0.04, Math.min(0.04, renderer.vm.swayY + my * 0.00012))
     }
@@ -72,6 +84,7 @@ export class Play {
       if (this.clearT > 1.6) { this.finish(); return }
     }
 
+    if (this.tutorial) this.tutorial.update(dt)
     const back = this.dir ? this.dir.stopTick - this.dir.cursor : 0
     const k = 1 - Math.exp(-dt * 10)
     this.post.pause += ((this.frozen ? 1 : 0) - this.post.pause) * k
@@ -91,7 +104,11 @@ export class Play {
     const bob = moving ? Math.sin(renderer.vm.bob) * 0.03 : 0
     const strafe = -(this.ctrl.vx * Math.cos(this.ctrl.yaw) - this.ctrl.vz * Math.sin(this.ctrl.yaw)) / SPEED
     this.camRoll += (strafe * 0.02 - this.camRoll) * k
-    renderer.setCamera(this.ctrl.x, EYE + bob - this.post.dead, this.ctrl.z, this.ctrl.yaw, this.ctrl.pitch, this.camRoll + this.post.dead * 0.4)
+    const aimOn = this.mode === 'play' && (this.app.input.buttons & 4) !== 0
+    this.aim += ((aimOn ? 1 : 0) - this.aim) * (1 - Math.exp(-dt * 14))
+    renderer.zoom = this.aim
+    const slideRoll = this.ctrl.slideT > 0 ? 0.06 : 0
+    renderer.setCamera(this.ctrl.x, this.ctrl.y + this.ctrl.eye + bob * (this.ctrl.grounded ? 1 : 0) - this.post.dead, this.ctrl.z, this.ctrl.yaw, this.ctrl.pitch, this.camRoll + slideRoll + this.post.dead * 0.4)
     const meShown = shown.actors.find((a) => a.kind === 'player')
     const deadNow = this.post.dead > 0.5
     const held = meShown && meShown.weapon ? meShown.weapon.type : null
@@ -102,17 +119,18 @@ export class Play {
   }
 
   updateLive(dt, mx, my) {
-    const { input, audio } = this.app
+    const { input } = this.app
     const c = this.ctrl
 
-    if (input.hit('KeyQ', 'Space')) { this.freeze(false); return }
+    if (input.hit('KeyQ')) { this.freeze(false); return }
 
     for (const b of input.clicks) {
       if (b === 0) this.latched |= ACT.FIRE
-      if (b === 2) this.latched |= ACT.THROW
+      if (b === 1) this.latched |= ACT.THROW
     }
     if (input.hit('KeyE')) this.latched |= ACT.PICK
     if (input.hit('KeyG')) this.latched |= ACT.THROW
+    if (input.hit('KeyF', 'KeyV')) this.latched |= ACT.KICK
     if (this.latched) this.actionT = 0.14
 
     let fw = 0, st = 0
@@ -120,33 +138,21 @@ export class Play {
     if (input.down('KeyS', 'ArrowDown')) fw -= 1
     if (input.down('KeyD', 'ArrowRight')) st += 1
     if (input.down('KeyA', 'ArrowLeft')) st -= 1
-
-    // movement in real time
-    const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw)
-    let wx = -sy * fw + cy * st, wz = -cy * fw - sy * st
-    const wl = Math.hypot(wx, wz)
-    if (wl > 0) { wx /= wl; wz /= wl }
-    const acc = 1 - Math.exp(-dt * 14)
-    c.vx += (wx * SPEED - c.vx) * acc
-    c.vz += (wz * SPEED - c.vz) * acc
-    let nx = c.x + c.vx * dt, nz = c.z + c.vz * dt
-    ;[nx, nz] = pushOut(this.level.walls, nx, nz, 0.32)
-    const [w, d] = this.level.size
-    c.x = Math.max(-w / 2 + 0.3, Math.min(w / 2 - 0.3, nx))
-    c.z = Math.max(-d / 2 + 0.3, Math.min(d / 2 - 0.3, nz))
+    this.move(dt, fw, st, input.hit('Space'), input.hit('KeyC', 'ControlLeft'), input.down('KeyC', 'ControlLeft'), input.down('ShiftLeft', 'ShiftRight'))
 
     // time flows with motion, a little with looking, briefly with every action
     this.actionT = Math.max(0, this.actionT - dt)
-    const moveK = Math.min(1, Math.hypot(c.vx, c.vz) / SPEED)
+    const moveK = Math.min(1, (Math.hypot(c.vx, c.vz) + Math.abs(c.vy) * 0.5) / SPEED)
     const lookK = Math.min(0.25, Math.hypot(mx, my) * 0.004)
     const target = Math.max(BASE_TS, moveK, lookK, this.actionT > 0 ? 0.9 : 0)
     this.ts += (target - this.ts) * (1 - Math.exp(-dt * (target > this.ts ? 16 : 7)))
 
     this.accum += dt * this.ts
-    let n = 0
-    while (this.accum >= DT && n < MAX_TICKS_PER_FRAME) {
+    // ticks take the path from the last recorded pose to this one
+    const ox = this.rec.x, oz = this.rec.z, oy = this.rec.y
+    const n = Math.min(MAX_TICKS_PER_FRAME, Math.floor(this.accum / DT))
+    for (let i = 1; i <= n; i++) {
       this.accum -= DT
-      n++
       let act = this.latched
       let keep = 0
       // a shot waits (briefly) for the weapon to be ready instead of being lost
@@ -156,28 +162,135 @@ export class Play {
         keep = ACT.FIRE
         this.fireWait += DT
       } else this.fireWait = 0
+      // a kick during its cooldown waits for it too
+      if (act & ACT.KICK && me && me.kickCd > 0) { act &= ~ACT.KICK; keep |= ACT.KICK }
       this.latched = keep
-      this.session.advance(c.x, c.z, c.yaw, c.pitch, act, (ev) => this.onEvent(ev))
+      if (c.low) act |= ACT.SLIDE
+      if (c.rail) act |= ACT.RAIL
+      // spread this frame's motion over its ticks so speed reads the same at any frame rate
+      const f = i / n
+      this.session.advance(ox + (c.x - ox) * f, oz + (c.z - oz) * f, c.yaw, c.pitch, act, (ev) => this.onEvent(ev), oy + (c.y - oy) * f)
       if (this.state.playerDead) { this.die(); break }
       if (this.state.cleared) { this.clear(); break }
     }
+    if (n > 0) this.rec = { x: c.x, z: c.z, y: c.y }
     if (n === MAX_TICKS_PER_FRAME) this.accum = Math.min(this.accum, DT)
+  }
+
+  // Real-time body: walk, sprint, jump, crouch, slide and grind rails.
+  move(dt, fw, st, jump, crouchHit, crouchHeld, sprint) {
+    const c = this.ctrl
+    const walls = this.level.walls
+    c.railCd = Math.max(0, c.railCd - dt)
+    if (c.rail) {
+      const r = c.rail
+      const len = r.len
+      r.t += (r.dir * r.speed * dt) / len
+      const ux = (r.r.x1 - r.r.x0) / len, uz = (r.r.z1 - r.r.z0) / len
+      c.vx = ux * r.dir * r.speed; c.vz = uz * r.dir * r.speed
+      if (jump || r.t < 0 || r.t > 1) {
+        r.t = Math.max(0, Math.min(1, r.t))
+        c.rail = null
+        c.railCd = 0.35
+        c.vy = jump ? JUMP_V : 3.2
+        c.grounded = false
+        if (jump) this.app.audio.whoosh()
+      } else {
+        c.x = r.r.x0 + (r.r.x1 - r.r.x0) * r.t
+        c.z = r.r.z0 + (r.r.z1 - r.r.z0) * r.t
+        c.y = r.r.y
+        c.vy = 0
+        c.low = false
+        c.eye += (EYE - c.eye) * (1 - Math.exp(-dt * 14))
+        return
+      }
+    }
+
+    const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw)
+    let wx = -sy * fw + cy * st, wz = -cy * fw - sy * st
+    const wl = Math.hypot(wx, wz)
+    if (wl > 0) { wx /= wl; wz /= wl }
+    const hs = Math.hypot(c.vx, c.vz)
+    c.sprint = sprint && fw > 0 && !c.low
+    if (crouchHit && c.grounded && hs > 4.2 && c.slideT <= 0) {
+      // slide: a burst of speed along the way you were already going
+      c.slideT = 0.85
+      c.vx = (c.vx / hs) * SLIDE_V; c.vz = (c.vz / hs) * SLIDE_V
+      this.app.audio.slide()
+    }
+    if (c.slideT > 0) {
+      c.slideT -= dt
+      const k = Math.exp(-dt * 1.7)
+      c.vx *= k; c.vz *= k
+      // a little steering
+      c.vx += wx * dt * 3; c.vz += wz * dt * 3
+      if (!crouchHeld && c.slideT < 0.45) c.slideT = 0
+      if (Math.hypot(c.vx, c.vz) < CROUCH) c.slideT = 0
+    } else {
+      const top = crouchHeld && c.grounded ? CROUCH : c.sprint ? SPRINT : SPEED
+      const acc = 1 - Math.exp(-dt * (c.grounded ? 14 : 3))
+      c.vx += (wx * top - c.vx) * acc
+      c.vz += (wz * top - c.vz) * acc
+    }
+    if (jump && c.grounded) {
+      c.vy = JUMP_V
+      c.grounded = false
+      c.slideT = 0
+      this.app.audio.whoosh()
+    }
+    c.low = c.grounded && (crouchHeld || c.slideT > 0)
+    c.eye += ((c.low ? EYE_LOW : EYE) - c.eye) * (1 - Math.exp(-dt * 14))
+
+    let nx = c.x + c.vx * dt, nz = c.z + c.vz * dt
+    ;[nx, nz] = pushOutAbove(walls, nx, nz, 0.32, c.y + STEP)
+    const [w, d] = this.level.size
+    nx = Math.max(-w / 2 + 0.3, Math.min(w / 2 - 0.3, nx))
+    nz = Math.max(-d / 2 + 0.3, Math.min(d / 2 - 0.3, nz))
+    c.x = nx; c.z = nz
+    c.vy -= GRAV * dt
+    let ny = c.y + c.vy * dt
+    const g = groundAt(walls, c.x, c.z, 0.22, c.y + STEP)
+    if (ny <= g) {
+      if (!c.grounded && c.vy < -4) this.app.audio.land()
+      ny = g; c.vy = 0; c.grounded = true
+    } else c.grounded = false
+    c.y = ny
+
+    // catch a rail on the way down
+    if (!c.grounded && c.vy <= 1.5 && c.railCd <= 0) {
+      for (const r of this.level.rails || []) {
+        const ux = r.x1 - r.x0, uz = r.z1 - r.z0
+        const len = Math.hypot(ux, uz)
+        let t = ((c.x - r.x0) * ux + (c.z - r.z0) * uz) / (len * len)
+        if (t < 0 || t > 1) continue
+        const px = r.x0 + ux * t, pz = r.z0 + uz * t
+        if (Math.hypot(c.x - px, c.z - pz) > 0.6 || c.y < r.y - 0.55 || c.y > r.y + 0.35) continue
+        const along = (c.vx * ux + c.vz * uz) / len
+        const fwd = (-Math.sin(c.yaw) * ux - Math.cos(c.yaw) * uz) / len
+        const dir = Math.abs(along) > 0.5 ? Math.sign(along) : fwd >= 0 ? 1 : -1
+        c.rail = { r, t, dir, len, speed: Math.max(RAIL_V, Math.abs(along)) }
+        c.x = px; c.z = pz; c.y = r.y; c.vy = 0
+        c.slideT = 0
+        this.app.audio.grind()
+        this.stats.grinds = (this.stats.grinds || 0) + 1
+        break
+      }
+    }
   }
 
   // ---------------- stopping time ----------------
   freeze(dead) {
     const s = this.state
     const me = this.me
-    this.dir = { stopTick: s.tick, cursor: s.tick, view: s, dead, stopX: this.ctrl.x, stopZ: this.ctrl.z, stopYaw: this.ctrl.yaw, stopPitch: this.ctrl.pitch }
+    this.dir = { stopTick: s.tick, cursor: s.tick, view: s, dead, stopX: this.ctrl.x, stopZ: this.ctrl.z, stopY: this.ctrl.y, stopYaw: this.ctrl.yaw, stopPitch: this.ctrl.pitch, stopRail: this.ctrl.rail, stopVel: [this.ctrl.vx, this.ctrl.vy, this.ctrl.vz] }
     if (!dead) {
-      this.ghosts.push({ tick: s.tick, x: this.ctrl.x, z: this.ctrl.z, yaw: this.ctrl.yaw, pitch: this.ctrl.pitch, w: me && me.weapon ? me.weapon.type : null })
+      this.ghosts.push({ tick: s.tick, x: this.ctrl.x, z: this.ctrl.z, y: this.ctrl.y, yaw: this.ctrl.yaw, pitch: this.ctrl.pitch, w: me && me.weapon ? me.weapon.type : null })
       if (this.ghosts.length > 24) this.ghosts.shift()
       this.stats.stops++
       if (this.ghosts.length >= 5) this.app.unlock('ghosts')
       this.app.audio.freeze(true)
     }
     this.mode = 'frozen'
-    this.ctrl.vx = this.ctrl.vz = 0
     this.latched = 0
     this.ts = 0
     this.accum = 0
@@ -194,10 +307,10 @@ export class Play {
     d.cursor = t
     d.view = t === d.stopTick ? this.state : this.session.stateAt(t)
     if (t === d.stopTick && !d.dead) {
-      this.ctrl.x = d.stopX; this.ctrl.z = d.stopZ; this.ctrl.yaw = d.stopYaw; this.ctrl.pitch = d.stopPitch
+      this.ctrl.x = d.stopX; this.ctrl.z = d.stopZ; this.ctrl.y = d.stopY; this.ctrl.yaw = d.stopYaw; this.ctrl.pitch = d.stopPitch
     } else {
       const p = d.view.actors.find((a) => a.kind === 'player')
-      if (p) { this.ctrl.x = p.x; this.ctrl.z = p.z; this.ctrl.yaw = p.yaw; this.ctrl.pitch = p.pitch }
+      if (p) { this.ctrl.x = p.x; this.ctrl.z = p.z; this.ctrl.y = p.y; this.ctrl.yaw = p.yaw; this.ctrl.pitch = p.pitch }
       if (t === 0) { this.ctrl.yaw = this.level.spawn.yaw; this.ctrl.pitch = 0 }
     }
     this.app.renderer.shards.length = 0
@@ -243,8 +356,20 @@ export class Play {
       this.app.audio.rewindJump()
     } else this.app.audio.freeze(false)
     const p = this.me
-    if (plan.rewind || d.dead) { this.ctrl.x = p.x; this.ctrl.z = p.z }
-    this.ctrl.vx = this.ctrl.vz = 0
+    const c = this.ctrl
+    if (plan.rewind || d.dead) {
+      // you come back where you stood then, standing still
+      c.x = p.x; c.z = p.z; c.y = p.y
+      c.vx = c.vz = c.vy = 0
+      c.rail = null; c.slideT = 0; c.railCd = 0.4
+      c.grounded = p.y <= groundAt(this.level.walls, p.x, p.z, 0.22, p.y + STEP) + 0.01
+    } else {
+      // a plain stop and go keeps your momentum, even mid-jump or mid-grind
+      c.rail = d.stopRail
+      ;[c.vx, c.vy, c.vz] = d.stopVel
+    }
+    this.rec = { x: c.x, z: c.z, y: c.y }
+    if (this.tutorial) this.tutorial.onResume(plan)
     this.accum = 0
     this.ts = BASE_TS
     this.mode = 'play'
@@ -256,6 +381,7 @@ export class Play {
   onEvent(ev) {
     const { renderer, audio, ui } = this.app
     renderer.onEvent(ev, this.state)
+    if (this.tutorial) this.tutorial.onEvent(ev)
     const me = this.me
     const pan = (x, z) => {
       const dx = x - this.ctrl.x, dz = z - this.ctrl.z
@@ -276,8 +402,15 @@ export class Play {
         if (ev.kind === 'PARRY') { audio.parry(); this.app.unlock('parry') }
         if (ev.kind === 'CROSSFIRE') this.app.unlock('crossfire')
         if (ev.mult >= 5) this.app.unlock('combo5')
+        if (ev.kind === 'JUGGLE' || ev.kind === 'AIRSHOT') this.app.unlock('juggler')
+        if (ev.mods && ev.mods.includes('GRIND')) this.app.unlock('grinder')
         break
       case 'punch': if (me && ev.id === me.id) { renderer.vm.punch = 1; ev.hit ? audio.punch() : audio.whoosh() } break
+      case 'kick': if (me && ev.id === me.id) { renderer.vm.kickT = 1; ev.hit ? audio.punch() : audio.whoosh() } break
+      case 'launch': audio.launch(); break
+      case 'disarm': audio.clank(); this.app.unlock('disarm'); break
+      case 'slam': audio.shatter(1, pan(ev.x, ev.z)); renderer.fx.shake = Math.max(renderer.fx.shake, 0.35); break
+      case 'land': audio.land(); break
       case 'throw': if (me && ev.id === me.id) { renderer.vm.throwT = 1; audio.whoosh() } break
       case 'pickup': if (me && ev.id === me.id) { renderer.vm.pick = 1; audio.pickup() } break
       case 'dry': if (me && ev.id === me.id) audio.dry(); break

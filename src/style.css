@@ -170,3 +170,22 @@ video.preview { width: 100%; border-radius: 8px; margin-top: 10px; background: #
 .dir-help kbd { font-size: 10px; }
 body.directing .hint { bottom: 150px; }
 body.directing .hud-bl, body.directing .hud-bc { display: none; }
+
+/* training checklist */
+.tut { margin-top: 14px; width: 330px; background: rgba(14, 11, 32, 0.72); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: none; }
+.tut.on { display: block; }
+.tut h4 { margin: 0 0 6px; font: 700 11px ui-monospace, monospace; letter-spacing: 0.12em; color: var(--cyan); display: flex; justify-content: space-between; }
+.tut .now { font: 600 15px/1.35 system-ui; color: #fff; margin-bottom: 8px; }
+.tut .now kbd { font-size: 12px; }
+.tut ol { margin: 0; padding: 0; list-style: none; font: 12px/1.6 system-ui; color: var(--dim); }
+.tut li::before { content: '○ '; color: var(--dim); }
+.tut li.done { color: #8fe9b0; }
+.tut li.done::before { content: '✓ '; color: #8fe9b0; }
+.tut li.cur { color: #fff; font-weight: 600; }
+.tut li.cur::before { content: '▸ '; color: var(--cyan); }
+.tut.ping { animation: tutPing 0.6s ease-out; }
+@keyframes tutPing { 0% { border-color: #8fe9b0; box-shadow: 0 0 24px rgba(143, 233, 176, 0.5); } 100% { border-color: var(--line); box-shadow: none; } }
+.lv.lv-tut { border-color: var(--cyan); }
+.lv.pulse { animation: lvPulse 1.8s ease-in-out infinite; }
+@keyframes lvPulse { 50% { box-shadow: 0 0 18px rgba(125, 227, 255, 0.45); } }
+body.directing .tut { opacity: 0.85; }

@@ -199,4 +199,9 @@ export class Audio {
   clear() { [523, 659, 784, 1047].forEach((f, i) => this.tone({ f0: f, f1: f, type: 'triangle', peak: 0.16, dec: 0.5, delay: i * 0.09 })) }
   ui() { this.tone({ f0: 1200, f1: 1000, type: 'sine', peak: 0.06, dec: 0.05 }) }
   swing() { this.noiseHit({ freq: 600, q: 0.6, peak: 0.3, dec: 0.15, rate: 0.8 }) }
+  slide() { this.noiseHit({ freq: 380, q: 0.4, type: 'lowpass', peak: 0.35, dec: 0.5, rate: 0.6 }) }
+  land() { this.tone({ f0: 110, f1: 45, peak: 0.35, dec: 0.12 }); this.noiseHit({ freq: 300, type: 'lowpass', peak: 0.25, dec: 0.08 }) }
+  grind() { this.tone({ f0: 1400, f1: 1100, type: 'sawtooth', peak: 0.05, dec: 0.35 }); this.noiseHit({ freq: 3200, q: 2, peak: 0.18, dec: 0.3 }) }
+  launch() { this.tone({ f0: 180, f1: 520, type: 'triangle', peak: 0.22, dec: 0.18 }) }
+  step(ok) { ok ? [784, 1175].forEach((f, i) => this.tone({ f0: f, f1: f, type: 'triangle', peak: 0.12, dec: 0.25, delay: i * 0.07 })) : this.ui() }
 }

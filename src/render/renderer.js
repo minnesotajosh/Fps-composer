@@ -89,7 +89,22 @@ export class Renderer {
     const fistMat = new THREE.MeshStandardMaterial({ color: 0x8f8ab8, roughness: 0.6, flatShading: true })
     this.fist = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.16), fistMat)
     this.vmScene.add(this.fist)
-    this.vm = { kick: 0, punch: 0, swayX: 0, swayY: 0, bob: 0, type: null, throwT: 0, pick: 0 }
+    // the kicking boot, swung up from below the view
+    this.boot = new THREE.Group()
+    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.13), fistMat)
+    shin.position.y = 0.21
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.26), this.vmMat)
+    sole.position.set(0, 0.45, -0.06)
+    const toe = new THREE.Mesh(new THREE.BoxGeometry(0.152, 0.02, 0.1), this.vmAccent)
+    toe.position.set(0, 0.5, -0.14)
+    this.boot.add(shin, sole, toe)
+    this.boot.visible = false
+    this.vmScene.add(this.boot)
+    this.vm = { kick: 0, punch: 0, swayX: 0, swayY: 0, bob: 0, type: null, throwT: 0, pick: 0, kickT: 0 }
+    this.zoom = 0
+    this.baseFov = 78
+    this.railMat = new THREE.MeshStandardMaterial({ color: 0x7df9ff, emissive: 0x2fbfff, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.6 })
+    this.postMat = new THREE.MeshStandardMaterial({ color: 0x3a3352, roughness: 0.6, metalness: 0.3, flatShading: true })
 
     // post
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })
@@ -304,6 +319,26 @@ export class Renderer {
       m.rotation.y = a
       g.add(m)
     }
+    // grind rails: a glowing bar on posts
+    for (const r of level.rails || []) {
+      const dx = r.x1 - r.x0, dz = r.z1 - r.z0
+      const len = Math.hypot(dx, dz)
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 8).rotateX(Math.PI / 2), this.railMat)
+      bar.position.set((r.x0 + r.x1) / 2, r.y, (r.z0 + r.z1) / 2)
+      bar.rotation.y = Math.atan2(dx, dz)
+      g.add(bar)
+      const posts = Math.max(2, Math.round(len / 2.5) + 1)
+      for (let i = 0; i < posts; i++) {
+        const t = i / (posts - 1)
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, r.y, 0.08), this.postMat)
+        p.position.set(r.x0 + dx * t, r.y / 2, r.z0 + dz * t)
+        g.add(p)
+      }
+      const glow = new THREE.Mesh(this.blobGeo, new THREE.MeshBasicMaterial({ color: 0x2fbfff, transparent: true, opacity: 0.18, depthWrite: false }))
+      glow.scale.set(Math.abs(dx) + 0.8, 1, Math.abs(dz) + 0.8)
+      glow.position.set(bar.position.x, 0.012, bar.position.z)
+      g.add(glow)
+    }
     this.scene.add(g)
   }
 
@@ -317,7 +352,7 @@ export class Renderer {
     for (const g of shown) {
       const o = makeHumanoid(this.ghostMat, this.ghostHead, null, null)
       this.setHeldGun(o, g.w || null, this.ghostMat)
-      o.root.position.set(g.x, 0, g.z)
+      o.root.position.set(g.x, g.y || 0, g.z)
       o.root.rotation.y = g.yaw + Math.PI
       o.armR.rotation.x = g.w ? -Math.PI / 2 - g.pitch : -0.2
       o.armL.rotation.x = g.w ? -1.2 : 0.2
@@ -340,6 +375,7 @@ export class Renderer {
     if (!o) {
       const m = this.enemyMats[e.type]
       o = makeHumanoid(m.body, m.head, ENEMY[e.type].weapon, this.gunMat)
+      o.root.rotation.order = 'YXZ'
       if (e.type === 'rusher') { o.root.scale.setScalar(0.92) }
       if (e.type === 'sniper') { o.head.scale.set(0.8, 1.35, 0.8) }
       const blob = new THREE.Mesh(this.blobGeo, this.blobMat)
@@ -393,10 +429,13 @@ export class Renderer {
       o.root.visible = e.alive
       o.laser.visible = false
       if (!e.alive) continue
-      const x = lerp(e.px, e.x, alpha), z = lerp(e.pz, e.z, alpha)
-      o.root.position.set(x, 0, z)
+      const x = lerp(e.px, e.x, alpha), z = lerp(e.pz, e.z, alpha), y = lerp(e.py ?? e.y, e.y || 0, alpha)
+      const melee = e.type === 'rusher' || e.disarmed
+      const lying = e.down > 0 && !e.air
+      o.root.position.set(x, y + (lying ? 0.22 : 0), z)
+      if (o.gun) o.gun.visible = !!e.weapon
       const wind = e.state === 'windup'
-      const fx = wind && e.type !== 'rusher' ? e.ax : e.fx, fz = wind && e.type !== 'rusher' ? e.az : e.fz
+      const fx = wind && !melee ? e.ax : e.fx, fz = wind && !melee ? e.az : e.fz
       o.root.rotation.y = Math.atan2(fx, fz)
       const ph = e.walk * 2.6
       const moving = Math.abs(e.x - e.px) + Math.abs(e.z - e.pz) > 1e-4
@@ -405,7 +444,18 @@ export class Renderer {
       o.legR.rotation.x = -Math.sin(ph) * amp
       o.hips.position.y = 0.95 + Math.abs(Math.cos(ph)) * 0.05 * (moving ? 1 : 0)
       o.hips.rotation.z = Math.sin(this.time * 1.7 + e.id) * 0.02
-      if (e.type === 'rusher') {
+      // tumbling in the air, flat on the back after landing (getting up near the end)
+      o.root.rotation.x = lying ? -Math.PI / 2 * Math.min(1, e.down / 12) : 0
+      if (e.air) {
+        o.hips.rotation.x = -(e.airT + alpha) * 0.16
+        o.armL.rotation.x = -2.4 + Math.sin(this.time * 18) * 0.4
+        o.armR.rotation.x = -2.4 - Math.sin(this.time * 18) * 0.4
+        o.legL.rotation.x = 0.6; o.legR.rotation.x = -0.3
+      } else if (lying) {
+        o.hips.rotation.x = 0
+        o.armL.rotation.x = -2.8; o.armR.rotation.x = -2.6
+        o.legL.rotation.x = 0.1; o.legR.rotation.x = -0.1
+      } else if (melee) {
         const up = wind ? 1 - e.timer / ENEMY.rusher.windup : 0
         o.armL.rotation.x = wind ? -2.6 * up : Math.sin(ph) * 0.8
         o.armR.rotation.x = wind ? -2.6 * up : -Math.sin(ph) * 0.8
@@ -423,7 +473,7 @@ export class Renderer {
       mat.emissiveIntensity = 1.3
       o.head.scale.setScalar(1 + (wind ? 0.12 * Math.sin(this.time * 30) * k : 0))
       if (o.spawnT < 1) { o.spawnT = Math.min(1, o.spawnT + 0.05); o.root.scale.setScalar((e.type === 'rusher' ? 0.92 : 1) * (0.2 + 0.8 * o.spawnT)) }
-      if (wind && e.type !== 'rusher') {
+      if (wind && !melee && !e.air && !lying) {
         const sx = x + e.ax * 0.5, sy = 1.45, sz = z + e.az * 0.5
         const L = e.type === 'sniper' ? 80 : 40
         const ex = sx + e.ax * L, ey = sy + e.ay * L, ez = sz + e.az * L
@@ -449,7 +499,8 @@ export class Renderer {
       const x = lerp(a.px, a.x, alpha), z = lerp(a.pz, a.z, alpha)
       const dist = Math.hypot(a.x - a.px, a.z - a.pz)
       o.walk = (o.walk || 0) + dist * 2.6
-      o.root.position.set(x, 0, z)
+      o.root.position.set(x, lerp(a.py ?? a.y ?? 0, a.y || 0, alpha), z)
+      o.root.scale.y = a.low ? 0.62 : 1
       o.root.rotation.y = a.yaw + Math.PI
       o.legL.rotation.x = Math.sin(o.walk) * 0.5 * Math.min(1, dist * 30)
       o.legR.rotation.x = -o.legL.rotation.x
@@ -653,6 +704,11 @@ export class Renderer {
     vm.punch = Math.max(0, vm.punch - realDt * 4.5)
     vm.throwT = Math.max(0, vm.throwT - realDt * 4)
     vm.pick = Math.max(0, vm.pick - realDt * 3)
+    vm.kickT = Math.max(0, vm.kickT - realDt * 3.6)
+    const kk = vm.kickT > 0 ? Math.sin((1 - vm.kickT) * Math.PI) : 0
+    this.boot.visible = visible && kk > 0.01
+    this.boot.position.set(0.06, -0.95 + kk * 0.5, -0.55 - kk * 0.2)
+    this.boot.rotation.set(-0.2 - kk * 1.1, 0, 0)
     vm.swayX *= Math.exp(-realDt * 8)
     vm.swayY *= Math.exp(-realDt * 8)
     if (moving) vm.bob += realDt * 9
@@ -681,6 +737,8 @@ export class Renderer {
     const r = this.gl
     const u = this.post.uniforms
     u.uTime.value = this.time
+    const fov = this.baseFov * (1 - 0.3 * this.zoom)
+    if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix() }
     u.uPause.value = post.pause || 0
     u.uRewind.value = post.rewind || 0
     u.uFF.value = post.ff || 0
