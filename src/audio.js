@@ -210,7 +210,36 @@ export class Audio {
   death() { this.tone({ f0: 300, f1: 30, type: 'sawtooth', peak: 0.4, dec: 1.2 }); this.noiseHit({ freq: 500, type: 'lowpass', peak: 0.6, dec: 1.0 }) }
   echo() { this.tone({ f0: 660, f1: 1320, type: 'sine', peak: 0.15, dec: 0.35 }); this.tone({ f0: 990, f1: 1980, type: 'sine', peak: 0.08, dec: 0.4, delay: 0.08 }) }
   clear() { [523, 659, 784, 1047].forEach((f, i) => this.tone({ f0: f, f1: f, type: 'triangle', peak: 0.16, dec: 0.5, delay: i * 0.09 })) }
-  ui() { this.tone({ f0: 1200, f1: 1000, type: 'sine', peak: 0.06, dec: 0.05 }) }
+  // interface kit: one family of short sine and triangle blips, so every screen sounds alike
+  ui() { this.tone({ f0: 1200, f1: 1000, type: 'sine', peak: 0.07, dec: 0.05 }); this.tone({ f0: 2400, f1: 2400, type: 'sine', peak: 0.02, dec: 0.03 }) }
+  hover() {
+    const now = performance.now()
+    if (now - (this.hoverT || 0) < 45) return // a sweep across a grid stays a patter, not a roar
+    this.hoverT = now
+    this.tone({ f0: 1700, f1: 1650, type: 'sine', peak: 0.025, dec: 0.03 })
+  }
+  back() { this.tone({ f0: 900, f1: 600, type: 'sine', peak: 0.07, dec: 0.08 }) }
+  confirm() { [660, 990].forEach((f, i) => this.tone({ f0: f, f1: f * 1.02, type: 'triangle', peak: 0.1, dec: 0.16, delay: i * 0.06 })) }
+  deny() { this.tone({ f0: 220, f1: 180, type: 'square', peak: 0.05, dec: 0.12 }); this.tone({ f0: 233, f1: 190, type: 'square', peak: 0.04, dec: 0.12, delay: 0.07 }) }
+  tip(d) { this.tone({ f0: d > 0 ? 880 : 1100, f1: d > 0 ? 1100 : 880, type: 'triangle', peak: 0.05, dec: 0.08 }); this.noiseHit({ freq: 4000, q: 1, peak: 0.03, dec: 0.05 }) }
+  toggle(on) { this.tone({ f0: on ? 900 : 700, f1: on ? 1300 : 500, type: 'sine', peak: 0.06, dec: 0.06 }) }
+  slider() {
+    const now = performance.now()
+    if (now - (this.sliderT || 0) < 60) return
+    this.sliderT = now
+    this.tone({ f0: 1400, f1: 1400, type: 'sine', peak: 0.025, dec: 0.025 })
+  }
+  // the score counting up: a tick whose pitch climbs with the count (k 0..1)
+  tally(k) {
+    const now = performance.now()
+    if (now - (this.tallyT || 0) < 38) return
+    this.tallyT = now
+    const f = 600 + 900 * k
+    this.tone({ f0: f, f1: f, type: 'triangle', peak: 0.04, dec: 0.03 })
+  }
+  tallyEnd() { [1047, 1319].forEach((f, i) => this.tone({ f0: f, f1: f, type: 'triangle', peak: 0.09, dec: 0.3, delay: i * 0.05 })) }
+  star(i) { const f = [784, 988, 1175][i] || 1175; this.tone({ f0: f, f1: f, type: 'triangle', peak: 0.13, dec: 0.45 }); this.tone({ f0: f * 2, f1: f * 2, type: 'sine', peak: 0.04, dec: 0.3 }) }
+  newBest() { [784, 988, 1175, 1568].forEach((f, i) => this.tone({ f0: f, f1: f, type: 'triangle', peak: 0.1, dec: 0.4, delay: i * 0.08 })) }
   swing() { this.noiseHit({ freq: 600, q: 0.6, peak: 0.3, dec: 0.15, rate: 0.8 }) }
   slide() { this.noiseHit({ freq: 380, q: 0.4, type: 'lowpass', peak: 0.35, dec: 0.5, rate: 0.6 }) }
   land() { this.tone({ f0: 110, f1: 45, peak: 0.35, dec: 0.12 }); this.noiseHit({ freq: 300, type: 'lowpass', peak: 0.25, dec: 0.08 }) }

@@ -108,7 +108,8 @@ class App {
     this.input.unlock()
     this.ui.hud.hide()
     this.ui.hideReplay()
-    for (const id of ['results', 'pause', 'lockPrompt', 'modal', 'menu', 'title']) show(id, false)
+    this.intro = false
+    for (const id of ['results', 'pause', 'lockPrompt', 'modal', 'menu', 'title', 'intro']) show(id, false)
     if (!this.menuScene || this.menuScene.level.tutorial) this.setMenuScene(levelById('l5'))
   }
   toTitle() {
@@ -123,10 +124,11 @@ class App {
   }
   toMenu() { this.toLevels() }
 
-  chooseLevel(id) { this.startLevel(levelById(id)) }
+  // from level select or Next level: the level's start screen first; retries skip it
+  chooseLevel(id) { this.startLevel(levelById(id), true) }
 
-  startLevel(level) {
-    for (const id of ['menu', 'title', 'results', 'pause', 'modal']) show(id, false)
+  startLevel(level, intro = false) {
+    for (const id of ['menu', 'title', 'results', 'pause', 'modal', 'intro']) show(id, false)
     this.input.inGame = true
     this.input.dragLook = false
     this.ui.director.hide()
@@ -136,9 +138,44 @@ class App {
     this.play = new Play(this, level)
     this.state = 'play'
     this.audio.unlock()
+    this.intro = intro
+    if (intro) {
+      // the world waits behind the start screen; the press that starts takes the mouse
+      this.ui.hud.hide()
+      this.introAngle = 0
+      this.ui.intro(level, this.save.best[level.id])
+      return
+    }
     this.requestLock()
     if (!this.input.locked) this.ui.lockPrompt(true, level.name)
     platform.track('level_start', { level: level.id })
+  }
+
+  beginLevel() {
+    if (this.state !== 'play' || !this.intro) return
+    this.intro = false
+    show('intro', false)
+    this.ui.hud.el.classList.remove('hidden')
+    this.audio.confirm()
+    this.input.pressed.clear()
+    this.requestLock()
+    if (!this.input.locked) this.ui.lockPrompt(true, this.play.level.name)
+    platform.track('level_start', { level: this.play.level.id })
+  }
+
+  // behind the start screen: a slow look round the level from above its spawn
+  drawIntro(dt) {
+    const r = this.renderer
+    const p = this.play
+    const sp = p.level.spawn
+    this.introAngle += dt * 0.08
+    const [w, d] = p.level.size
+    const R = Math.min(w, d) * 0.32
+    r.updateFx(dt * 0.2, dt)
+    this.audio.menuScene()
+    r.sync(p.state, 1, {})
+    r.lookAt(Math.cos(this.introAngle) * R, 4 + (sp.y || 0), Math.sin(this.introAngle) * R, 0, 1, 0)
+    r.render({ pause: 0.12 }, false)
   }
 
   requestLock() {
@@ -344,7 +381,8 @@ class App {
     dt = Math.min(dt, 1 / 20)
     try {
       if (this.state === 'play') {
-        if (!this.paused && !this.hostPaused && (this.input.locked || this.play.frozen)) this.play.update(dt)
+        if (this.intro) this.drawIntro(dt)
+        else if (!this.paused && !this.hostPaused && (this.input.locked || this.play.frozen)) this.play.update(dt)
       } else if (this.state === 'replay') {
         if (!this.hostPaused || this.recorder) this.replay.update(dt)
         if (this.recorder && this.replay) this.recorder.frame((g, W, H) => this.replay.drawOverlay(g, W, H))

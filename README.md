@@ -171,3 +171,20 @@ npx opengame deploy --json
 
 Everything in the game (geometry, effects, sound) is generated in code: there are no third-party
 art or audio assets.
+
+## Hosting on Cloudflare Pages
+
+The jam entry is hosted on OpenGame. The same static build can also be served from Cloudflare
+Pages as a live mirror:
+
+- **Automatic:** `.github/workflows/cloudflare-pages.yml` tests, builds and deploys on every
+  push. Add two repository secrets, `CLOUDFLARE_API_TOKEN` (a token with the *Cloudflare Pages:
+  Edit* permission) and `CLOUDFLARE_ACCOUNT_ID`. Pushes to the default branch go to production
+  at `https://paradox-shift.pages.dev`; other branches get their own preview URL. Until the
+  secrets exist, the workflow skips the deploy step.
+- **By hand:** `npx wrangler login`, then `npm run deploy:cloudflare`.
+
+`cloudflare/_headers` is copied into the Cloudflare build only: hashed assets are cached for a
+year and the page is always revalidated. The OpenGame build is unchanged. Leaderboards and
+achievements come from the OpenGame SDK, so on the Cloudflare copy the leaderboard panel reads
+as unavailable; everything else, saves included, works the same.

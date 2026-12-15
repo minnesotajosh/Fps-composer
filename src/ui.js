@@ -214,7 +214,6 @@ class Director {
       e.currentTarget.blur()
       if (performance.now() < this.restartArm) { this.restartArm = 0; this.app.startLevel(this.app.play.level); return }
       this.restartArm = performance.now() + 2500
-      this.app.audio.ui()
     })
   }
   span(play) { return Math.max(1, play.dir.stopTick) }
@@ -273,6 +272,7 @@ export class UI {
     this.hud = new Hud()
     this.director = new Director(app)
     this.lbLevel = 'l1'
+    this.wireSounds()
   }
 
   boot(p) { $('boot').querySelector('i').style.width = Math.round(p * 100) + '%' }
@@ -294,7 +294,7 @@ export class UI {
         <div class="title-foot"><span>${handle ? esc(handle) : 'Guest'}</span><span>★ ${stars} / ${LEVELS.length * 3}</span><span>Enter to play · arrows to choose</span></div>
       </div>`
     show('title')
-    const on = (a, f) => (el.querySelector(`[data-a=${a}]`).onclick = () => { this.app.audio.ui(); f() })
+    const on = (a, f) => (el.querySelector(`[data-a=${a}]`).onclick = () => { f() })
     on('play', () => this.app.toLevels())
     on('training', () => this.app.chooseLevel(TUTORIAL.id))
     on('watch', () => this.watchDialog())
@@ -333,15 +333,12 @@ export class UI {
       <div class="col right">
         <div class="panel"><h3><span>Leaderboard</span><select id="lbSel">${LEVELS.map((l, i) => `<option value="${l.id}" ${l.id === this.lbLevel ? 'selected' : ''}>${i + 1}. ${esc(l.name)}</option>`).join('')}<option value="campaign" ${this.lbLevel === 'campaign' ? 'selected' : ''}>Campaign</option></select></h3>
           <ul class="board" id="lb"><li class="muted">Loading…</li></ul></div>
-        <div class="panel"><h3>Scoring</h3><div class="muted">
-          Kills chain into a combo up to <b>x5</b>. Three different kill types in a row score <b>STYLE x1.5</b>. The first of each kind scores <b>+250</b>.
-          Headshots, punches, thrown guns, crossfire, wall slams, airshots and juggles all count as different kinds, and so do kills while sliding, in midair or on a rail. Stunts (launch, tackle, disarm, parry) score without killing and keep a combo alive.
-          At the end: <b>time bonus</b> under par, <b>+400</b> for each rewind you did not need of the level's allowance, <b>+1000</b> for no rewinds at all. Rewinds themselves are unlimited.</div></div>
+        <div class="panel"><h3>Scoring</h3><div class="muted">Pick a level: its start screen has tips on how scoring works, and you can page through them before you play.</div></div>
       </div>`
     show('menu')
     el.querySelectorAll('.lv').forEach((b) => b.addEventListener('click', () => {
-      if (b.classList.contains('locked')) { this.app.audio.dry(); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return }
-      this.app.audio.ui()
+      if (b.classList.contains('locked')) { this.app.audio.deny(); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return }
+      this.app.audio.confirm()
       this.app.chooseLevel(b.dataset.level)
     }))
     el.querySelectorAll('[data-best]').forEach((b) => (b.onclick = () => this.app.watchCode(save.replays[b.dataset.best])))
@@ -390,7 +387,6 @@ export class UI {
     const on = (a, f) => {
       const b = el.querySelector(`[data-a=${a}]`)
       b.onclick = () => {
-        this.app.audio.ui()
         // leaving the level asks twice
         if (b.dataset.confirm && !b.dataset.armed) { b.dataset.armed = '1'; b.dataset.label = b.textContent; b.textContent = b.dataset.confirm; b.classList.add('armed'); return }
         f()
@@ -407,6 +403,146 @@ export class UI {
   }
 
 
+  // The results tally: each row counts up in turn and the total follows; then the stars land
+  // one by one. A click on the card (not a button) skips to the end.
+  countUp(el, res, earned, newBest) {
+    const token = (this.tallyToken = {})
+    const audio = this.app.audio
+    const cells = [...el.querySelectorAll('[data-v]')]
+    const big = $('resBig'), totalCell = el.querySelector('[data-total]')
+    const stars = [...el.querySelectorAll('[data-star]')]
+    const best = $('resBest')
+    if (best) best.classList.add('later')
+    const PER = 0.42 // seconds per row that has points
+    const plan = []
+    let t = 0.25
+    for (const c of cells) { const v = +c.dataset.v; plan.push({ c, v, t0: t, t1: t + (v ? PER : 0) }); t += v ? PER : 0.05 }
+    const end = t
+    const total = res.total
+    let done = false, skip = false
+    const card = el.querySelector('.card')
+    card.addEventListener('click', (e) => { if (!(e.target instanceof Element) || !e.target.closest('button, textarea, a')) skip = true })
+    const start = performance.now()
+    const finish = () => {
+      done = true
+      for (const p of plan) p.c.textContent = fmt(p.v)
+      big.textContent = totalCell.textContent = fmt(total)
+      audio.tallyEnd()
+      stars.forEach((st, i) => setTimeout(() => {
+        if (this.tallyToken !== token) return
+        if (i < earned) { st.classList.add('on'); audio.star(i) }
+      }, 250 + i * 260))
+      setTimeout(() => {
+        if (this.tallyToken !== token) return
+        if (best) best.classList.remove('later')
+        if (newBest) audio.newBest()
+      }, 250 + stars.length * 260 + 120)
+    }
+    const step = () => {
+      if (this.tallyToken !== token || done) return
+      const now = (performance.now() - start) / 1000
+      if (skip || now >= end) { finish(); return }
+      let sum = 0
+      for (const p of plan) {
+        const k = p.t1 > p.t0 ? Math.max(0, Math.min(1, (now - p.t0) / (p.t1 - p.t0))) : now >= p.t0 ? 1 : 0
+        const e = 1 - Math.pow(1 - k, 3)
+        const v = p.v * e
+        p.c.textContent = fmt(v)
+        sum += v
+        if (k > 0 && k < 1) audio.tally(Math.min(1, total > 0 ? sum / total : 0))
+      }
+      big.textContent = totalCell.textContent = fmt(sum)
+      requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }
+
+  // The level's start screen: what it is, its marks, and tips to page through before playing.
+  intro(level, best) {
+    const el = $('intro')
+    const k = (id) => `<kbd>${esc(keyFor(id))}</kbd>`
+    const tips = [
+      'Kills within 2.5 seconds of each other chain a <b>combo</b>, up to <b>×5</b>. Stunts keep a chain alive.',
+      'Three different kinds of kill in a row score <b>STYLE ×1.5</b>.',
+      'The first kill of each kind scores <b>+250</b>. Headshots, punches, thrown guns, crossfire, wall slams, airshots and juggles are all different kinds.',
+      'Kills while sliding (<b>×1.25</b>), in midair (<b>×1.25</b>) or on a rail (<b>×1.5</b>) score more, and each counts as a kind of its own.',
+      'Stunts score without killing: <b>launch</b> (kick one up), <b>tackle</b> (slide into one), <b>disarm</b> (shoot the gun out of a hand) and <b>parry</b> (shoot a bullet out of the air).',
+      'Clear the level under par for a <b>time bonus</b>: 120 points for every second to spare.',
+      `Rewinds are unlimited. Each of the level's ${level.charges || 3} bonus rewinds you leave unused is worth <b>+400</b>, and a run with no rewinds at all earns <b>+1000</b>.`,
+      'Four or more kinds of kill in one run earn a <b>variety bonus</b>: +500 for each kind past three.',
+      `Aim with ${k('aim')} for a couple of seconds of <b>bullet time</b>. The meter refills slowly, and fast with every kill.`,
+      `${k('kick')} kicks an enemy into the air. Kick it again up there and it goes <b>where you look</b>: up to keep it aloft, level to drive it into a wall.`,
+      `On a rail, ${k('forward')} speeds you up and ${k('back')} brakes, then reverses. Kills on a rail score ×1.5.`,
+      `${k('throw')} throws your gun. A throw that kills flies back to you: <b>catch</b> it empty-handed for a stunt.`,
+      `Cleared it? The run waits for you: press ${k('stop')} to rewind and chase a higher score before you finish.`,
+    ]
+    this.tipI = ((this.tipI ?? Math.floor(Math.random() * tips.length)) + 1) % tips.length
+    const idx = level.tutorial ? 0 : LEVELS.indexOf(level) + 1
+    el.innerHTML = `<div class="card intro-card">
+      <div class="intro-n">${level.tutorial ? 'TRAINING' : `LEVEL ${String(idx).padStart(2, '0')}`}</div>
+      <h2>${esc(level.name)}</h2>
+      <div class="sub">${esc(level.blurb || '')}</div>
+      ${level.tutorial ? '' : `<div class="intro-facts"><span>Par <b>${level.par}s</b></span><span>★★ <b>${fmt(level.stars[0])}</b></span><span>★★★ <b>${fmt(level.stars[1])}</b></span><span>Best <b>${best ? fmt(best.score) : '—'}</b></span></div>`}
+      <div class="tip">
+        <div class="tip-head"><span>TIP <b id="tipN"></b> / ${tips.length}</span><span><button class="btn small" data-a="prev" aria-label="Previous tip">◀</button> <button class="btn small" data-a="nextTip" aria-label="Next tip">▶</button></span></div>
+        <div class="tip-text" id="tipText"></div>
+      </div>
+      <div class="row intro-go"><button class="btn huge primary" data-a="start" data-sfx="none">▶ Start</button><button class="btn" data-a="back">Level select</button></div>
+      <div class="muted">Enter to start · ← → for more tips · Esc to go back</div>
+    </div>`
+    const draw = () => { $('tipN').textContent = this.tipI + 1; $('tipText').innerHTML = tips[this.tipI] }
+    this.flipTip = (d) => { this.tipI = (this.tipI + d + tips.length) % tips.length; draw(); this.app.audio.tip(d); const t = $('tipText'); t.classList.remove('flip'); void t.offsetWidth; t.classList.add('flip') }
+    draw()
+    el.querySelector('[data-a=prev]').onclick = () => this.flipTip(-1)
+    el.querySelector('[data-a=nextTip]').onclick = () => this.flipTip(1)
+    el.querySelector('[data-a=start]').onclick = () => this.app.beginLevel()
+    el.querySelector('[data-a=back]').onclick = () => this.app.toLevels()
+    show('intro')
+    el.querySelector('[data-a=start]').focus({ preventScroll: true })
+  }
+
+  // One sound kit for every screen: hover and keyboard focus tick, clicks click, going back
+  // drops in pitch, sliders and toggles answer as they move.
+  wireSounds() {
+    // the audio engine is made after the UI, so look it up on each sound
+    const audio = new Proxy({}, { get: (_, k) => (...a) => { const au = this.app.audio; if (au && au[k]) au[k](...a) } })
+    const target = (e) => (e.target instanceof Element ? e.target.closest('button, .lv, select, input, [data-tick]') : null)
+    let last = null, pointerAt = 0
+    addEventListener('pointerover', (e) => {
+      const t = target(e)
+      if (t && t !== last && !t.disabled && !t.closest('#hud')) audio.hover()
+      last = t
+    })
+    addEventListener('pointerdown', () => { pointerAt = performance.now() }, true)
+    addEventListener('focusin', (e) => {
+      if (performance.now() - pointerAt < 300) return // focus from a click already made its sound
+      const t = target(e)
+      if (t && !t.disabled) audio.hover()
+    })
+    addEventListener('click', (e) => {
+      const b = e.target instanceof Element ? e.target.closest('button') : null
+      if (!b || b.disabled || b.classList.contains('lv')) return
+      const sfx = b.dataset.sfx
+      if (sfx === 'none') return
+      if (sfx === 'confirm') audio.confirm()
+      else if (b.classList.contains('back') || ['back', 'menu', 'levels', 'title'].includes(b.dataset.a)) audio.back()
+      else audio.ui()
+    })
+    addEventListener('input', (e) => { if (e.target instanceof HTMLInputElement && e.target.type === 'range') audio.slider() })
+    addEventListener('change', (e) => {
+      const t = e.target
+      if (t instanceof HTMLInputElement && t.type === 'checkbox') audio.toggle(t.checked)
+      else if (t instanceof HTMLSelectElement) audio.ui()
+    })
+    // the start screen pages its tips with the arrow keys
+    addEventListener('keydown', (e) => {
+      if (!$('intro').classList.contains('show') || !this.flipTip) return
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') { this.flipTip(-1); e.preventDefault(); e.stopImmediatePropagation() }
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') { this.flipTip(1); e.preventDefault(); e.stopImmediatePropagation() }
+      else if (e.code === 'Escape') { this.app.toLevels(); e.preventDefault() }
+    }, true)
+  }
+
   results(level, res, info) {
     const el = $('results')
     const save = this.app.save
@@ -418,29 +554,28 @@ export class UI {
     const idx = LEVELS.indexOf(level)
     const next = LEVELS[idx + 1] // after training (-1) this is level 1
     const nextOpen = next && (save.settings.unlockAll || have >= (next.need || 0))
-    const starLine = level.tutorial ? '' : `<div class="res-stars">${[1, 2, 3].map((i) => `<i class="${i <= earned ? 'on' : ''}" style="animation-delay:${i * 0.18}s">★</i>`).join('')}</div>
+    const starLine = level.tutorial ? '' : `<div class="res-stars">${[1, 2, 3].map((i) => `<i data-star="${i}">★</i>`).join('')}</div>
       <div class="muted">★★ at ${fmt(level.stars[0])} · ★★★ at ${fmt(level.stars[1])} · you have ★ ${have} in total${next && !nextOpen ? ` · ${next.name} needs ★ ${next.need}` : ''}</div>`
+    const rows = [['Combat', res.combat], ['Time bonus', res.time], ['Rewind bonus', res.chrono], ['No rewinds', res.purist], [`Variety (${res.kinds} kinds)`, res.variety]]
     el.innerHTML = `<div class="card">
       <h2>${esc(level.name)} CLEARED</h2>
-      <div class="sub">${res.secs.toFixed(2)}s (par ${level.par}s) · ${info.kills} kills · max combo x${Math.min(1 + 0.5 * (info.maxCombo - 1), 5)} · ${info.rewinds} rewind${info.rewinds === 1 ? '' : 's'} · ${info.ghosts} ghost${info.ghosts === 1 ? '' : 's'}</div>
-      <div><span class="big">${fmt(res.total)}</span></div>
+      <div class="sub">${res.secs.toFixed(2)}s (par ${level.par}s) · ${info.kills} kills · max combo x${Math.max(1, Math.min(1 + 0.5 * (info.maxCombo - 1), 5))} · ${info.rewinds} rewind${info.rewinds === 1 ? '' : 's'} · ${info.ghosts} ghost${info.ghosts === 1 ? '' : 's'}</div>
+      <div><span class="big" id="resBig">0</span></div>
       ${starLine}
-      ${info.newBest ? '<div class="newbest">NEW PERSONAL BEST</div>' : `<div class="muted">Best: ${fmt(info.best)}</div>`}
+      <div id="resBest" class="res-best">${info.newBest ? '<div class="newbest">NEW PERSONAL BEST</div>' : `<div class="muted">Best: ${fmt(info.best)}</div>`}</div>
+      <div class="res-main">
+        ${next ? `<button class="btn huge ${nextOpen ? 'primary' : ''}" data-a="next" data-sfx="confirm" ${nextOpen ? '' : 'disabled'}>${nextOpen ? `Next level ▶<small>${esc(next.name)}</small>` : `Next level<small>needs ★ ${next.need}</small>`}</button>` : ''}
+        <button class="btn huge ${next && nextOpen ? '' : 'primary'}" data-a="retry" data-sfx="confirm">↻ Retry<small>${esc(level.name)}</small></button>
+      </div>
       <table class="breakdown">
-        <tr><td>Combat</td><td>${fmt(res.combat)}</td></tr>
-        <tr><td>Time bonus</td><td>${fmt(res.time)}</td></tr>
-        <tr><td>Rewind bonus</td><td>${fmt(res.chrono)}</td></tr>
-        <tr><td>No rewinds</td><td>${fmt(res.purist)}</td></tr>
-        <tr><td>Variety (${res.kinds} kinds)</td><td>${fmt(res.variety)}</td></tr>
-        <tr class="total"><td>Total</td><td>${fmt(res.total)}</td></tr>
+        ${rows.map(([n, v]) => `<tr><td>${n}</td><td data-v="${Math.round(v)}">0</td></tr>`).join('')}
+        <tr class="total"><td>Total</td><td data-total>0</td></tr>
       </table>
       <div class="kinds">${kinds}</div>
       <div class="row">
-        <button class="btn primary" data-a="replay">▶ Watch replay</button>
+        <button class="btn" data-a="replay">▶ Watch replay</button>
         <button class="btn" data-a="save">⬇ Save replay file</button>
         <button class="btn" data-a="record">● Record video</button>
-        <button class="btn" data-a="retry">Retry</button>
-        ${next ? `<button class="btn" data-a="next" ${nextOpen ? '' : 'disabled'}>${nextOpen ? 'Next level' : `Next level · needs ★ ${next.need}`}</button>` : ''}
         <button class="btn" data-a="menu">Level select</button>
       </div>
       <div class="share"><div class="muted">The replay is a tiny data file (<b id="repSize">…</b>) that the game re-simulates exactly, far smaller than a video. Share the file or the code below; anyone can open it with <b>Watch a replay</b>. Record video exports a regular video file instead.</div>
@@ -458,6 +593,9 @@ export class UI {
     on('menu', () => this.app.toLevels())
     on('copy', () => this.copy($('codeBox').value))
     on('save', () => this.app.saveReplayFile())
+    const main = el.querySelector('.res-main .primary')
+    if (main) main.focus({ preventScroll: true })
+    this.countUp(el, res, earned, info.newBest)
     this.setCode(info.code)
   }
   setCode(code) {
@@ -529,7 +667,7 @@ export class UI {
       ${body}
       <div class="row"><button class="btn primary" data-a="close">Done</button></div></div>`
     show('modal')
-    el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { app.audio.ui(); this.settings(b.dataset.tab) }))
+    el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { this.settings(b.dataset.tab) }))
     el.querySelectorAll('[data-k]').forEach((i) => i.addEventListener('input', () => {
       const f = SCHEMA.find((x) => x.key === i.dataset.k)
       st[f.key] = f.type === 'range' ? +i.value : f.type === 'bool' ? i.checked : i.value
