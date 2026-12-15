@@ -259,7 +259,7 @@ class App {
   // ---------------- replays ----------------
   saveReplayFile() {
     const code = this.lastInfo && this.lastInfo.code
-    if (!code || !code.startsWith('PX4.')) { this.ui.status('The replay is still encoding.'); return }
+    if (!code || !code.startsWith('PX5.')) { this.ui.status('The replay is still encoding.'); return }
     const r = this.lastRun
     this.ui.download(new Blob([code + '\n'], { type: 'text/plain' }), `paradox-shift-${r.level.id}-${r.score}.pxr`)
     this.ui.status(`Saved a ${(code.length / 1024).toFixed(1)} KB replay file.`)

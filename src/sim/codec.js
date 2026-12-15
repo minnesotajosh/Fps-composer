@@ -7,7 +7,7 @@ import { LEVELS, TUTORIAL } from './levels.js'
 // codes store a level's index here, so new levels go after the tutorial and old codes keep working
 const ALL = [...LEVELS.slice(0, 5), TUTORIAL, ...LEVELS.slice(5)]
 
-const MAGIC = 'PX4' // older codes predate the current kick physics and no longer re-simulate
+const MAGIC = 'PX5' // older codes predate the current kick physics and no longer re-simulate
 
 class W {
   constructor() { this.b = new Uint8Array(4096); this.n = 0 }

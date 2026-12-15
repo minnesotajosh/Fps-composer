@@ -110,7 +110,9 @@ Settings → Audio.
 - Stunts score without killing and keep a combo from timing out: launch (kick someone up), tackle
   (slide into them), disarm (shoot the gun out of a hand; they can only punch after that), juggle
   hits and parry (shooting a bullet out of the air).
-- A kick sends an enemy mostly up rather than away, so you can follow it and kick it again.
+- A kick sends an enemy on the ground mostly up rather than away, so you can follow it. Kick it again
+  in the air and it goes where you look: up to pop it higher, level to drive it forward (into a wall
+  for a slam), down to spike it.
 - Kicked enemies fly, then lie on the ground for a moment. An enemy in flight knocks over anyone it
   hits. Melee enemies cannot reach you on a rail or a table.
 - End of level: time bonus under par, +400 for each rewind of the level's allowance you did not

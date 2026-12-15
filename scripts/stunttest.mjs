@@ -116,4 +116,20 @@ const rs = createState(r.level)
 const ctx = { level: r.level, tracks: r.tracks }
 while (rs.tick < r.endTick) step(rs, ctx, null)
 expect(`replay reproduces stunts (${code.length} B, score ${s.score.total})`, JSON.stringify(rs.score) === JSON.stringify(s.score) && r.level.id === 'tut')
+
+// an airborne kick goes where you look: up pops them higher, level drives them forward
+function airKick(p) {
+  const T = new Session(TUTORIAL)
+  const adv = (px, pz, py, pt, act, n = 1) => { for (let i = 0; i < n; i++) T.advance(px, pz, 0, pt, i === 0 ? act : 0, null, py) }
+  adv(-4, 1.5, 0, 0, 0, 30)
+  const id = T.state.enemies.find((e) => Math.abs(e.x + 4) < 0.6 && Math.abs(e.z) < 0.6).id
+  adv(-4, 1.5, 0, 0, ACT.KICK); adv(-4, 1.5, 0, 0, 0, 29)
+  const e = T.state.enemies.find((q) => q.id === id)
+  adv(e.x, e.z + 1.2, e.y - 0.4, p, ACT.KICK)
+  const f = T.state.enemies.find((q) => q.id === id)
+  return { air: f.air, up: f.vy, fwd: -f.vz }
+}
+const up = airKick(1.0), level = airKick(0)
+expect(`air kick follows the look (up: vy ${up.up.toFixed(1)} fwd ${up.fwd.toFixed(1)} · level: vy ${level.up.toFixed(1)} fwd ${level.fwd.toFixed(1)})`,
+  up.air && level.air && up.up > up.fwd && level.fwd > level.up && up.up > level.up)
 if (fail) process.exit(1)

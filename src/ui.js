@@ -451,7 +451,7 @@ export class UI {
   }
   setCode(code) {
     const b = $('codeBox'); if (b) b.value = code
-    const z = $('repSize'); if (z && code && code.startsWith('PX4.')) z.textContent = (code.length / 1024).toFixed(1) + ' KB'
+    const z = $('repSize'); if (z && code && code.startsWith('PX5.')) z.textContent = (code.length / 1024).toFixed(1) + ' KB'
   }
   download(blob, name) {
     const url = URL.createObjectURL(blob)
@@ -483,7 +483,7 @@ export class UI {
     const el = $('modal')
     el.innerHTML = `<div class="card"><h2>Watch a replay</h2><div class="sub">Open a replay file (.pxr) or paste a replay code. The run re-simulates exactly as it was played.</div>
       <div class="row" style="margin-bottom:10px"><label class="btn small" for="watchFile">Open replay file…</label><input id="watchFile" type="file" accept=".pxr,.txt,text/plain" hidden></div>
-      <textarea id="watchBox" placeholder="PX4.…"></textarea><div class="status">${esc(err || '')}</div>
+      <textarea id="watchBox" placeholder="PX5.…"></textarea><div class="status">${esc(err || '')}</div>
       <div class="row" style="margin-top:10px"><button class="btn primary" data-a="go">Watch</button><button class="btn" data-a="close">Close</button></div></div>`
     show('modal')
     el.querySelector('[data-a=go]').onclick = () => this.app.watchCode($('watchBox').value)

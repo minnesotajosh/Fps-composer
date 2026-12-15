@@ -593,7 +593,8 @@ function stepActor(s, ctx, a, emit) {
     }
   }
 
-  // kick: whatever is in front goes up (and away)
+  // kick: whatever is on the ground in front goes up (and a little away); in the air, it goes
+  // the way you look
   if (inp.act & ACT.KICK && a.kickCd <= 0) {
     a.kickCd = 28
     let hit = null, hd = 2.3 * 2.3
@@ -610,9 +611,12 @@ function stepActor(s, ctx, a, emit) {
     emit && emit({ t: 'kick', id: a.id, kind: a.kind, hit: !!hit })
     if (hit) {
       if (hit.air) {
-        // straight up more than away, so the kicker can follow and keep juggling
-        hit.vy = hit.vy > 8 ? hit.vy : 8
-        hit.vx = hx * 2.2; hit.vz = hz * 2.2
+        // in the air a kick goes where you look: look up to pop them higher, level to drive
+        // them forward (into a wall for a slam), down to spike them
+        const cp = dcos(a.pitch), sp = dsin(a.pitch)
+        hit.vx = hx * cp * 8.5; hit.vz = hz * cp * 8.5
+        const vy = 3.2 + sp * 7.5
+        hit.vy = vy < -6 ? -6 : vy
         hit.lby = a.id
         hit.juggle++
         emit && emit({ t: 'launch', id: hit.id, x: hit.x, y: hit.y, z: hit.z })
