@@ -55,7 +55,7 @@ move and closes as you aim.
 | --- | --- |
 | WASD / arrows | Move (time flows as you move) |
 | Shift | Sprint |
-| Space | Jump; jump onto a glowing rail to grind it, and again to jump off |
+| Space | Jump; jump onto a glowing rail to grind it, and again to jump off. On a rail, forward and back push you along it the way you look: momentum carries, so pushing against your motion brakes you and then reverses you |
 | C | Crouch; press while sprinting to slide. Steer a slide with the movement keys (or hold forward and turn the view); pull back to brake |
 | Mouse | Look |
 | Left click | Shoot, or punch when empty-handed |

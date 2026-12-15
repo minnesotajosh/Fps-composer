@@ -19,6 +19,10 @@ const SLIDE_TURN = 3.2 // radians per second a slide can carve
 const SLIDE_BRAKE = 4.5 // how hard pulling back slows a slide
 const JUMP_V = 6.2
 const RAIL_V = 8.5
+const RAIL_MAX = 12 // pushing along a rail builds speed up to this
+const RAIL_ACC = 6 // m/s² pushing with your motion
+const RAIL_BRAKE = 13 // m/s² pushing against it
+const RAIL_DRAG = 0.02 // the faintest friction when coasting
 const STEP = 0.35
 const BT_TS = 0.14 // the world's speed in bullet time
 const BT_SELF = 0.45 // the player's own speed in bullet time
@@ -261,9 +265,26 @@ export class Play {
     if (c.rail) {
       const r = c.rail
       const len = r.len
-      r.t += (r.dir * r.speed * dt) / len
       const ux = (r.r.x1 - r.r.x0) / len, uz = (r.r.z1 - r.r.z0) / len
-      c.vx = ux * r.dir * r.speed; c.vz = uz * r.dir * r.speed
+      // forward and back push along the rail relative to where you look. Momentum carries:
+      // pushing against your motion brakes you, then sends you back the other way
+      let v = r.dir * r.speed
+      const along = -Math.sin(c.yaw) * ux - Math.cos(c.yaw) * uz // how much the view points along the rail
+      const push = fw * Math.sign(along) * Math.min(1, Math.abs(along) * 2)
+      if (push) {
+        const acc = push * v < 0 ? RAIL_BRAKE : RAIL_ACC
+        v += push * acc * dt
+        v = Math.max(-RAIL_MAX, Math.min(RAIL_MAX, v))
+      } else {
+        // coasting: speed above the usual grind settles back to it; below it barely fades
+        const sp = Math.abs(v)
+        const k = sp > RAIL_V ? RAIL_V + (sp - RAIL_V) * Math.exp(-dt * 0.6) : sp * Math.exp(-dt * RAIL_DRAG)
+        v = Math.sign(v) * k
+      }
+      if (v !== 0) r.dir = v > 0 ? 1 : -1
+      r.speed = Math.abs(v)
+      r.t += (v * dt) / len
+      c.vx = ux * v; c.vz = uz * v
       // at the end of a rail, carry on along one that starts where it stops (a loop, a corner)
       if (!jump && (r.t < 0 || r.t > 1)) {
         const ex = r.t > 1 ? r.r.x1 : r.r.x0, ez = r.t > 1 ? r.r.z1 : r.r.z0

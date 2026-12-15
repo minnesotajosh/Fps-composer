@@ -365,7 +365,7 @@ const DEFS = [
       { type: 'gunner', x: 10, z: 3, t: 14 },
     ],
     hints: [
-      'The rail carries you round the corners. {jump} jumps off; land on the loop again or ride it all the way.',
+      'The rail carries you round the corners. {forward} speeds you up, {back} brakes and reverses. {jump} jumps off.',
       'Jump where the high cross-track passes over the loop to switch onto it. Every kill on a rail scores ×1.5.',
       'Fall off? Climb a crate under the loop and jump to catch it again.',
     ],
