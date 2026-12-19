@@ -1,9 +1,11 @@
 # Sheep Rocket
 
 A math game for kids (single digit addition and subtraction). A sheep has built a rickety rocket
-and is flying off the farm. Each question shows three gates with answers; steer into the right one.
-Wrong gates turn into fence posts, a mud pit or a herd of cows, and the rocket goes BONK, explodes,
-and pops back together.
+and is flying off the farm. Each question shows three gates with answers and a timer bar. Tapping
+an answer boosts the rocket through that gate (when time runs out it takes the lane it is in).
+Past the gate, slow motion shows the paths: the right one green with a check, the wrong ones red
+with fence posts, a mud pit or a herd of cows. Hit one and the rocket goes BONK, explodes, and pops
+back together.
 
 - 6 levels that get faster (adding to 10, adding, taking away, mixed, faster, super fast).
   A missed question comes back once at the end of the level.
